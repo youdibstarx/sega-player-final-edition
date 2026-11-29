@@ -19,7 +19,14 @@ form.addEventListener('submit', async event => {
     });
     if (!result.ok) {
       if (result.status === 401) throw Error('اسم المستخدم أو كلمة السر غير صحيحين.');
-      if (result.status === 429) throw Error('محاولات كثيرة. جرّب من بعد شوية.');
+      if (result.status === 429) {
+        const seconds = Number(result.headers.get('Retry-After'));
+        if (Number.isFinite(seconds) && seconds > 0) {
+          const minutes = Math.ceil(seconds / 60);
+          throw Error('محاولات كثيرة. مدة الانتظار قبل المحاولة مجدداً: ' + minutes + ' دقيقة.');
+        }
+        throw Error('محاولات كثيرة. عاود المحاولة من بعد.');
+      }
       throw Error('تعذر تسجيل الدخول (' + result.status + ').');
     }
     form.elements.password.value = '';

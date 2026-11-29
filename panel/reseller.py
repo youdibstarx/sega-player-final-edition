@@ -11,6 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 
+from security import check_login_attempt
+
 def install(app, database, admin_only, limiter, base, add_months, now_iso):
     router = APIRouter()
     session_cookie = "sega_reseller_session"
@@ -88,8 +90,7 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
 
     @router.post("/reseller/api/login")
     def reseller_login(payload: ResellerLogin, request: Request):
-        client = request.client.host if request.client else "unknown"
-        limiter.check("reseller-login-ip", client, 30, 300)
+        check_login_attempt(limiter, "reseller", request)
         limiter.check("reseller-login-account", payload.username.lower(), 12, 300)
         with database() as db:
             row = db.execute("SELECT * FROM resellers WHERE username=?", (payload.username,)).fetchone()

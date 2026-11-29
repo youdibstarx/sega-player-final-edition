@@ -10,6 +10,8 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
+from security import check_login_attempt
+
 COOKIE = "sega_admin_session"
 SESSION_SECONDS = 12 * 60 * 60
 
@@ -55,7 +57,7 @@ def install(app, database, limiter, base):
         if credentials and credentials_match(credentials.username, credentials.password):
             return True
         if credentials:
-            limiter.check("admin-login", request.client.host if request.client else "unknown", 30)
+            check_login_attempt(limiter, "admin", request)
         # No Basic challenge: browsers use the login form and can log out.
         raise HTTPException(401, "Admin login required")
 
@@ -76,7 +78,7 @@ def install(app, database, limiter, base):
 
     @app.post("/admin/api/login")
     def login(payload: Login, request: Request):
-        limiter.check("admin-session-login", request.client.host if request.client else "unknown", 30, 300)
+        check_login_attempt(limiter, "admin", request)
         if not credentials_match(payload.username, payload.password):
             raise HTTPException(401, "Invalid admin credentials")
         token = secrets.token_urlsafe(48)

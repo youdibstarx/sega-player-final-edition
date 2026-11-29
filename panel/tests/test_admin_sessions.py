@@ -91,7 +91,7 @@ class AdminSessionTests(unittest.TestCase):
 
     def test_login_rate_limit_and_no_validation_secret_echo(self):
         payload = {'username': 'qa', 'password': 'bad'}
-        for _ in range(30):
+        for _ in range(8):
             self.assertEqual(self.client.post('/admin/api/login', json=payload, headers=self.headers).status_code, 401)
         self.assertEqual(self.client.post('/admin/api/login', json=payload, headers=self.headers).status_code, 429)
         result = self.client.post('/admin/api/login', json={'password': 'do-not-echo'}, headers=self.headers)
