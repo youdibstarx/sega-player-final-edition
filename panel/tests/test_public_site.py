@@ -34,6 +34,7 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn('href="/portal"', home.text)
         self.assertIn("لا يوفر التطبيق قنوات", home.text)
         self.assertNotIn('id="login"', home.text)
+        self.assertNotIn("/admin", home.text)
         portal = self.client.get("/portal")
         self.assertEqual(portal.status_code, 200)
         self.assertIn('id="login"', portal.text)
@@ -45,6 +46,8 @@ class PublicSiteTests(unittest.TestCase):
             self.assertNotEqual(self.client.get(path).status_code, 200)
 
     def test_admin_remains_protected(self):
+        self.assertEqual(self.client.get("/adminY7iIlt").status_code, 200)
+        self.assertEqual(self.client.get("/adminEY7iIL", follow_redirects=False).status_code, 404)
         response = self.client.get("/admin", follow_redirects=False)
         self.assertEqual(response.status_code, 404)
         self.assertEqual(self.client.get('/admin/api/state').status_code, 401)

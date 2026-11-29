@@ -89,7 +89,7 @@ def install(app, database, limiter, base):
         username: str = Field(min_length=1, max_length=256)
         password: str = Field(min_length=1, max_length=1024)
 
-    @app.get("/adminEY7iIL", include_in_schema=False)
+    @app.get("/adminY7iIlt", include_in_schema=False)
     def login_page(request: Request):
         return localized_asset(request, base / "static" / "admin-login.html")
 

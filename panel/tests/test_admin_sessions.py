@@ -107,7 +107,7 @@ class AdminSessionTests(unittest.TestCase):
         self.assertNotIn('www-authenticate', self.client.get('/admin/api/state').headers)
 
     def test_login_page_public_assets_and_missing_env_fail_closed(self):
-        for path in ['/adminEY7iIL', '/admin/login.js']:
+        for path in ['/adminY7iIlt', '/admin/login.js']:
             result = self.client.get(path)
             self.assertEqual(result.status_code, 200)
             self.assertEqual(result.headers['cache-control'], 'no-store')

@@ -41,10 +41,10 @@ async function main() {
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      for (const route of ['/', '/portal', '/reseller/login', '/adminEY7iIL']) {
+      for (const route of ['/', '/portal', '/reseller/login', '/adminY7iIlt']) {
         assert((await page.goto(base + route)).ok());
-        if (route === '/adminEY7iIL') {
-          await page.waitForURL('**/adminEY7iIL');
+        if (route === '/adminY7iIlt') {
+          await page.waitForURL('**/adminY7iIlt');
           await page.locator('[name=username]').fill('qa');
           await page.locator('[name=password]').fill('qa-local-only');
           await page.locator('#login-button').click();
@@ -64,7 +64,7 @@ async function main() {
         }
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2);
         assert.equal(overflow, false, `Page overflow: ${route} at ${width}`);
-        if (route === '/adminEY7iIL') {
+        if (route === '/adminY7iIlt') {
           for (const tab of ['devices', 'playlists', 'resellers', 'offers', 'appearance', 'proofs']) {
             await page.locator(`[data-tab="${tab}"]`).click();
             assert(await page.locator('#tab-' + tab).isVisible());
@@ -72,7 +72,7 @@ async function main() {
           const token = (await context.cookies()).find(cookie => cookie.name === 'sega_admin_session');
           assert(token && token.httpOnly && token.sameSite === 'Strict');
           await page.locator('#admin-logout').click();
-          await page.waitForURL('**/adminEY7iIL');
+          await page.waitForURL('**/adminY7iIlt');
           assert.equal((await context.request.get(base + '/admin/api/state')).status(), 401);
           await context.addCookies([token]);
           assert.equal((await context.request.get(base + '/admin/api/state')).status(), 401);
