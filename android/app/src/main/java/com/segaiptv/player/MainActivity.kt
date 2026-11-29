@@ -1,6 +1,5 @@
 package com.segaiptv.player
 
-import android.content.Intent
 import android.content.Context
 import android.app.UiModeManager
 import android.content.pm.PackageManager
@@ -13,8 +12,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -280,20 +277,6 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
         }
     }
 
-    val openLocal = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            identity.localUri = uri.toString()
-            scope.launch {
-                try {
-                    localChannels = Api.readLocalPlaylist(context, uri)
-                    page = "channels"
-                    message = ""
-                } catch (ex: Exception) { if (ex is CancellationException) throw ex; message = "ملف M3U غير صالح" }
-            }
-        }
-    }
-
     fun toggleFavorite(channel: Channel) {
         favorites = if (channel.url in favorites) favorites - channel.url else favorites + channel.url
         identity.saveFavorites(favorites)
@@ -386,7 +369,6 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
                         warnings = playlistErrors, error = message,
                         onRefresh = { refreshToken++ }, onPlay = { playing = it },
                         onToggleFavorite = { toggleFavorite(it) },
-                        onLocalFile = { openLocal.launch(arrayOf("*/*")) },
                         onCopyMac = { clipboard.setText(AnnotatedString(identity.virtualMac)) },
                         onCopyKey = { clipboard.setText(AnnotatedString(identity.key)) }
                     )
@@ -467,7 +449,7 @@ private fun NavItem(id: String, label: String, selected: Boolean, accent: Color,
 @Composable
 private fun MainPages(page: String, config: AppConfig, identity: DeviceIdentity, channels: List<Channel>,
     loading: Boolean, favorites: Set<String>, accent: Color, warnings: String, message: String,
-    onPlay: (Channel) -> Unit, onToggleFavorite: (Channel) -> Unit, onLocalFile: () -> Unit,
+    onPlay: (Channel) -> Unit, onToggleFavorite: (Channel) -> Unit,
     onNavigate: (String) -> Unit, modifier: Modifier) {
     when (page) {
         "home" -> HomePage(modifier, config, channels, loading, accent, onNavigate, onPlay)
@@ -475,7 +457,7 @@ private fun MainPages(page: String, config: AppConfig, identity: DeviceIdentity,
         "movies", "series" -> VodBrowser(modifier, channels, page == "series", accent, onPlay)
         "favorites" -> ChannelPage(modifier, channels.filter { it.url in favorites }, loading = false,
             favorites, accent, "", onPlay, onToggleFavorite, favoritesOnly = true)
-        else -> SettingsPage(modifier, identity, config, channels.size, accent, onLocalFile, message)
+        else -> SettingsPage(modifier, identity, config, channels.size, accent, message)
     }
 }
 
@@ -729,7 +711,7 @@ private fun ChannelTile(channel: Channel, favorite: Boolean, accent: Color,
 
 @Composable
 private fun SettingsPage(modifier: Modifier, identity: DeviceIdentity, config: AppConfig, count: Int,
-    accent: Color, onLocalFile: () -> Unit, error: String) {
+    accent: Color, error: String) {
     val clipboard = LocalClipboardManager.current
     Column(modifier.verticalScroll(rememberScrollState())) {
         Text("الإعدادات", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
@@ -749,9 +731,6 @@ private fun SettingsPage(modifier: Modifier, identity: DeviceIdentity, config: A
             Text("تاريخ الانتهاء: ${config.expires.ifBlank { "غير محدد" }}", color = mutedColor, fontSize = 12.sp)
             Text("القنوات المحمّلة: $count", color = mutedColor, fontSize = 12.sp)
             Spacer(Modifier.height(15.dp))
-            Button(onClick = onLocalFile, colors = ButtonDefaults.buttonColors(containerColor = accent)) {
-                Text("＋ استيراد ملف M3U من الجهاز")
-            }
             Text("القوائم المضافة من لوحة التحكم تظهر تلقائيًا عند تحديث التطبيق.",
                 fontSize = 11.sp, color = mutedColor)
         }

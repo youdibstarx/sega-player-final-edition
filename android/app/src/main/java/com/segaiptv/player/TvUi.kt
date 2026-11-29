@@ -66,7 +66,7 @@ fun TvShell(
     onPageChange: (String) -> Unit, channels: List<Channel>, loading: Boolean,
     favorites: Set<String>, accent: Color, warnings: String, error: String,
     onRefresh: () -> Unit, onPlay: (Channel) -> Unit, onToggleFavorite: (Channel) -> Unit,
-    onLocalFile: () -> Unit, onCopyMac: () -> Unit, onCopyKey: () -> Unit,
+    onCopyMac: () -> Unit, onCopyKey: () -> Unit,
     onConnectPlaylist: (Playlist) -> Unit = {}, onDeletePlaylist: (Playlist) -> Unit = {},
     refreshToken: Int = 0, onCategoryLoaded: (List<Channel>) -> Unit = {},
     categoryMemory: CategoryMemory = remember { CategoryMemory() }
@@ -106,7 +106,7 @@ fun TvShell(
                 favorites, accent, query, refreshToken, onPlay, onToggleFavorite, onCategoryLoaded, onChoose = { query = "" }, memory = categoryMemory, m3uOnly = false)
             "favorites" -> LiveTvV3(Modifier.weight(1f), channels.filter { it.url in favorites }, loading,
                 favorites, catalogueWarnings(warnings), onPlay, onToggleFavorite, includeVod = true, search = query)
-            "playlists" -> PlaylistScreen(config, identity, loading, warnings, onRefresh, onLocalFile,
+            "playlists" -> PlaylistScreen(config, identity, loading, warnings, onRefresh,
                 onCopyMac, onCopyKey, Modifier.weight(1f), playlists = allPlaylists,
                 activePlaylistId = activePlaylistId, onConnect = onConnectPlaylist, onDelete = onDeletePlaylist)
             else -> TvSettings(config, identity, channels.size, accent, error,

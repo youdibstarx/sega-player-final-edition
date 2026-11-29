@@ -57,9 +57,8 @@ class DeviceIdentity(internal val context: Context) {
         bytes[0] = ((bytes[0].toInt() and 0xFC) or 0x02).toByte()
         bytes.take(6).joinToString(":") { "%02X".format(it.toInt() and 0xFF) }
     }
-    var localUri: String?
+    val localUri: String?
         get() = prefs.getString("local_uri", null)
-        set(value) { prefs.edit().putString("local_uri", value).apply() }
 
     fun activePlaylistId(): Int? = prefs.getInt("active_playlist_id", -1).takeIf { it >= 0 }
 

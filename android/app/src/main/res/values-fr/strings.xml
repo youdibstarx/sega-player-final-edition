@@ -71,7 +71,6 @@
     <string name="episode_count">%1$d épisodes</string>
     <string name="no_cover">Aucune affiche</string>
     <string name="refresh_playlists">Actualiser les listes</string>
-    <string name="open_m3u">Ouvrir un M3U local</string>
     <string name="managed_playlist">Gérée par votre serveur d’activation • M3U Plus</string>
     <string name="no_playlists">Aucune liste attribuée. Ajoutez-en une dans votre panneau de contrôle.</string>
     <string name="other">Autres</string>

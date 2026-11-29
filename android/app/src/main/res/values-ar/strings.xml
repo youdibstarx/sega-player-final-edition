@@ -71,7 +71,6 @@
     <string name="episode_count">%1$d حلقات</string>
     <string name="no_cover">الغلاف غير متوفر</string>
     <string name="refresh_playlists">تحديث القوائم</string>
-    <string name="open_m3u">فتح ملف M3U محلي</string>
     <string name="managed_playlist">تُدار بواسطة خادم التفعيل • M3U Plus</string>
     <string name="no_playlists">لم يتم تعيين قوائم. أضف قائمة من لوحة التحكم.</string>
     <string name="other">غير مصنف</string>
