@@ -723,7 +723,9 @@ private fun SettingsPage(modifier: Modifier, identity: DeviceIdentity, config: A
         DeviceInfoCard("Device Key", identity.key, accent) {
             clipboard.setText(AnnotatedString(identity.key))
         }
-        Spacer(Modifier.height(19.dp))
+        Spacer(Modifier.height(12.dp))
+        BouquetOrderSettings(config.playlists, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(12.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(surfaceColor).padding(20.dp)) {
             Text("التراخيص والقوائم", fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(9.dp))

@@ -18,7 +18,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import org.json.JSONArray
 
 @Composable
 internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page: String,
@@ -53,7 +52,10 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
         localCatalogueGroups(channels, kind, m3uOnly)
     }
     val bouquetPrefs = remember(context) { context.getSharedPreferences("bouquet_order_v1", android.content.Context.MODE_PRIVATE) }
-    var savedBouquetOrder by remember { mutableStateOf(bouquetPrefs.getString("order", "[]").orEmpty()) }
+    var savedBouquetOrder by remember { mutableStateOf(bouquetPrefs.getString("order_$kind", "[]").orEmpty()) }
+    LaunchedEffect(kind) {
+        savedBouquetOrder = bouquetPrefs.getString("order_$kind", "[]").orEmpty()
+    }
     val bouquetKeys = remember(categories, localGroups) {
         categories.map { it.key } + localGroups.keys.map { "local:$it" }
     }
@@ -65,8 +67,6 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
         val positions = savedKeys.withIndex().associate { it.value to it.index }
         bouquetKeys.sortedBy { positions[it] ?: Int.MAX_VALUE }
     }
-    var reorderBouquets by remember { mutableStateOf(false) }
-    val bouquetDraft = remember { mutableStateListOf<String>() }
     val selected = categories.firstOrNull { it.key == selectedKey }
     val localName = selectedKey?.takeIf { it.startsWith("local:") }?.removePrefix("local:")
     LaunchedEffect(providers, kind, refreshToken, retryCategories) {
@@ -109,35 +109,6 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
         }
     }
     BackHandler(selectedKey != null) { selectedKey = null }
-    if (reorderBouquets) AlertDialog(
-        onDismissRequest = { reorderBouquets = false },
-        title = { Text(tr(R.string.bouquet_order)) },
-        text = { LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
-            items(bouquetDraft) { key ->
-                val name = categories.firstOrNull { it.key == key }?.let {
-                    (if (providers.size > 1) "${it.playlist.name} · " else "") + it.name
-                } ?: key.removePrefix("local:")
-                val index = bouquetDraft.indexOf(key)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    TextButton(enabled = index > 0, onClick = {
-                        bouquetDraft.removeAt(index)
-                        bouquetDraft.add(index - 1, key)
-                    }) { Text("↑") }
-                    TextButton(enabled = index < bouquetDraft.lastIndex, onClick = {
-                        bouquetDraft.removeAt(index)
-                        bouquetDraft.add(index + 1, key)
-                    }) { Text("↓") }
-                }
-            }
-        } },
-        confirmButton = { TextButton(onClick = {
-            savedBouquetOrder = JSONArray(bouquetDraft.toList()).toString()
-            bouquetPrefs.edit().putString("order", savedBouquetOrder).apply()
-            reorderBouquets = false
-        }) { Text(tr(R.string.order_save)) } },
-        dismissButton = { TextButton(onClick = { reorderBouquets = false }) { Text(tr(R.string.close)) } }
-    )
     Row(modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         // Keep the category rail visible while only the selected category is fetched.
         Column(Modifier.fillMaxWidth(.22f).fillMaxHeight().background(v3Panel)) {
@@ -152,11 +123,6 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
                 Text(tr(R.string.categories_failed), color = accent, fontSize = 10.sp,
                     modifier = Modifier.padding(6.dp))
                 TvAction(tr(R.string.retry_catalogue), Modifier.fillMaxWidth()) { retryCategories++ }
-            }
-            if (bouquetKeys.size > 1) TvAction(tr(R.string.bouquet_order), Modifier.fillMaxWidth()) {
-                bouquetDraft.clear()
-                bouquetDraft.addAll(orderedBouquetKeys)
-                reorderBouquets = true
             }
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(orderedBouquetKeys, key = { it }) { key ->

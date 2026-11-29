@@ -109,7 +109,7 @@ fun TvShell(
             "playlists" -> PlaylistScreen(config, identity, loading, warnings, onRefresh,
                 onCopyMac, onCopyKey, Modifier.weight(1f), playlists = allPlaylists,
                 activePlaylistId = activePlaylistId, onConnect = onConnectPlaylist, onDelete = onDeletePlaylist)
-            else -> TvSettings(config, identity, channels.size, accent, error,
+            else -> TvSettings(config, allPlaylists, identity, channels.size, accent, error,
                 onCopyMac, onCopyKey, Modifier.weight(1f), channels, warnings, loading, updates, { onPageChange("channels") })
         }
     }
@@ -381,7 +381,7 @@ private fun TvChannelGrid(channels: List<Channel>, accent: Color, favorites: Set
 }
 
 @Composable
-private fun TvSettings(config: AppConfig, identity: DeviceIdentity, count: Int,
+private fun TvSettings(config: AppConfig, allPlaylists: List<Playlist>, identity: DeviceIdentity, count: Int,
     accent: Color, error: String,
     onCopyMac: () -> Unit, onCopyKey: () -> Unit, modifier: Modifier,
     channels: List<Channel>, warnings: String, loading: Boolean, checkUpdates: () -> Unit, openChannels: () -> Unit
@@ -407,6 +407,7 @@ private fun TvSettings(config: AppConfig, identity: DeviceIdentity, count: Int,
                 ThemePicker(Modifier.weight(1f))
             }
             SettingsGroup(tr(R.string.channels)) {
+                BouquetOrderSettings(allPlaylists, Modifier.weight(1.2f))
                 ChannelOrderPicker(openChannels, Modifier.weight(1.25f))
                 ViewerSettings(channels, warnings, error, loading, Modifier.weight(1f))
             }
