@@ -18,8 +18,28 @@ function render(){
   const filtered=state.devices.filter(d=>[d.id,d.mac_alias,d.label].some(t=>(t||'').toLowerCase().includes(needle)));
   $('#device-table').innerHTML=filtered.map(deviceRow).join('')||'<tr><td colspan="8" class="empty">لا توجد نتائج</td></tr>';
   $('#playlist-table').innerHTML=state.playlists.map(p=>`<tr><td><strong>${escapeHtml(p.name)}</strong></td><td><div class="truncate" title="${escapeHtml(p.url)}">${escapeHtml(p.url)}</div></td><td><span class="badge ${p.is_global?'shared':''}">${p.is_global?'جميع الأجهزة':'أجهزة محددة'}</span></td><td><button class="table-btn" data-edit-playlist="${p.id}">تعديل</button><button class="table-btn danger" data-delete-playlist="${p.id}">حذف</button></td></tr>`).join('')||'<tr><td colspan="4" class="empty">لم يتم إضافة أي قائمة حتى الآن</td></tr>';
-  const s=state.settings;$('#theme-form').elements.app_name.value=s.app_name;$('#theme-form').elements.accent_color.value=s.accent_color;$('#theme-form').elements.background_url.value=s.background_url;$('#theme-form').elements.logo_url.value=s.logo_url;$('#theme-form').elements.theme_id.value=s.theme_id||'device';
+  const target = $('#theme-target');
+  const selected = target.value;
+  target.length = 1;
+  for (const device of state.devices) {
+    target.add(new Option(device.mac_alias + (device.label ? ' — ' + device.label : ''), device.id));
+  }
+  target.value = selected;
+  renderThemeForm();
   updatePreview();
+}
+function renderThemeForm(){
+  const override = state.device_themes?.[$('#theme-target').value];
+  const settings = override || state.settings;
+  const fields = $('#theme-form').elements;
+  for (const key of ['app_name','accent_color','background_url','logo_url','theme_id']) {
+    fields[key].value = settings[key];
+  }
+  $('#inherit-theme').hidden = !override;
+  updatePreview();
+}
+function deviceThemeURL(){
+  return '/admin/api/devices/' + encodeURIComponent($('#theme-target').value) + '/theme';
 }
 function updatePreview(){const form=$('#theme-form').elements;const name=form.app_name.value||'SEGA IPTV Player';document.documentElement.style.setProperty('--accent',form.accent_color.value);$('#preview-brand').textContent=name.toUpperCase();$('#theme-brand').textContent=name.toUpperCase();for(const preview of [$('#theme-preview'),$('#overview-preview')]){preview.style.backgroundImage=form.background_url.value.trim()?`linear-gradient(0deg,#07091866,#07091820),url("${form.background_url.value.replaceAll('"','%22')}")`:''}}
 let onSave=()=>Promise.resolve();
@@ -33,7 +53,12 @@ function editDevice(id){const d=state.devices.find(x=>x.id===id);if(!d)return;co
   fields.plan.onchange=()=>{fields.expires.disabled=fields.plan.value!=='custom';if(fields.plan.value!=='custom')fields.active.checked=true;};
 }
 function editPlaylist(id){const p=state.playlists.find(x=>x.id===id);modal(p?'تعديل القائمة':'إضافة قائمة M3U',`<label>اسم القائمة<input required name="name" maxlength="100" value="${escapeHtml(p?.name||'')}"></label><label>رابط M3U<input required name="url" type="url" dir="ltr" value="${escapeHtml(p?.url||'')}" placeholder="https://example.com/playlist.m3u"></label><label class="check-line"><input name="is_global" type="checkbox" ${!p||p.is_global?'checked':''}> إتاحتها لجميع الأجهزة المفعّلة</label><div class="hint">عند إلغاء خيار جميع الأجهزة، يمكن تخصيص هذه القائمة من شاشة إدارة الجهاز.</div>`,async()=>{const f=$('#modal-form').elements;const data={name:f.name.value,url:f.url.value,is_global:f.is_global.checked};await call(p?'/admin/api/playlists/'+p.id:'/admin/api/playlists',{method:p?'PUT':'POST',body:JSON.stringify(data)})})}
-function setup(){document.querySelectorAll('.nav[data-tab]').forEach(el=>el.onclick=()=>showTab(el.dataset.tab));document.querySelectorAll('[data-show]').forEach(el=>el.onclick=()=>showTab(el.dataset.show));$('#refresh').onclick=load;$('#device-search').oninput=()=>renderDevicesOnly();$('#add-playlist').onclick=()=>editPlaylist(null);$('#modal-close').onclick=$('#cancel-modal').onclick=()=>$('#modal').close();$('#modal-form').onsubmit=async ev=>{ev.preventDefault();try{await onSave();$('#modal').close();toast('تم حفظ التغييرات بنجاح');await load()}catch(err){toast('فشل الحفظ: '+err.message)}};document.body.addEventListener('click',async e=>{const d=e.target.closest('[data-edit-device]');if(d)return editDevice(d.dataset.editDevice);const p=e.target.closest('[data-edit-playlist]');if(p)return editPlaylist(Number(p.dataset.editPlaylist));const x=e.target.closest('[data-delete-playlist]');if(x&&confirm('هل تريد حذف هذه القائمة نهائيًا؟')){try{await call('/admin/api/playlists/'+Number(x.dataset.deletePlaylist),{method:'DELETE'});toast('تم حذف القائمة');await load()}catch(err){toast(err.message)}}});$('#theme-form').oninput=updatePreview;$('#theme-form').onsubmit=async ev=>{ev.preventDefault();const f=ev.target.elements;try{await call('/admin/api/settings',{method:'PUT',body:JSON.stringify({app_name:f.app_name.value,accent_color:f.accent_color.value,background_url:f.background_url.value,logo_url:f.logo_url.value,theme_id:f.theme_id.value})});toast('تم حفظ المظهر');await load()}catch(err){toast(err.message)}}}
+function setup(){document.querySelectorAll('.nav[data-tab]').forEach(el=>el.onclick=()=>showTab(el.dataset.tab));document.querySelectorAll('[data-show]').forEach(el=>el.onclick=()=>showTab(el.dataset.show));$('#refresh').onclick=load;$('#device-search').oninput=()=>renderDevicesOnly();$('#add-playlist').onclick=()=>editPlaylist(null);$('#modal-close').onclick=$('#cancel-modal').onclick=()=>$('#modal').close();$('#modal-form').onsubmit=async ev=>{ev.preventDefault();try{await onSave();$('#modal').close();toast('تم حفظ التغييرات بنجاح');await load()}catch(err){toast('فشل الحفظ: '+err.message)}};document.body.addEventListener('click',async e=>{const d=e.target.closest('[data-edit-device]');if(d)return editDevice(d.dataset.editDevice);const p=e.target.closest('[data-edit-playlist]');if(p)return editPlaylist(Number(p.dataset.editPlaylist));const x=e.target.closest('[data-delete-playlist]');if(x&&confirm('هل تريد حذف هذه القائمة نهائيًا؟')){try{await call('/admin/api/playlists/'+Number(x.dataset.deletePlaylist),{method:'DELETE'});toast('تم حذف القائمة');await load()}catch(err){toast(err.message)}}});$('#theme-target').onchange=renderThemeForm;
+  $('#inherit-theme').onclick=async ()=>{
+    try { await call(deviceThemeURL(),{method:'DELETE'}); await load(); }
+    catch(err){ toast(err.message); }
+  };
+  $('#theme-form').oninput=updatePreview;$('#theme-form').onsubmit=async ev=>{ev.preventDefault();const f=ev.target.elements;try{await call($('#theme-target').value ? deviceThemeURL() : '/admin/api/settings',{method:'PUT',body:JSON.stringify({app_name:f.app_name.value,accent_color:f.accent_color.value,background_url:f.background_url.value,logo_url:f.logo_url.value,theme_id:f.theme_id.value})});toast('تم حفظ المظهر');await load()}catch(err){toast(err.message)}}}
 function renderDevicesOnly(){const needle=$('#device-search').value.trim().toLowerCase();const filtered=state.devices.filter(d=>[d.id,d.mac_alias,d.label].some(t=>(t||'').toLowerCase().includes(needle)));$('#device-table').innerHTML=filtered.map(deviceRow).join('')||'<tr><td colspan="8" class="empty">لا توجد نتائج</td></tr>'}
 
 let proofState = {pending:[], approved:[]};
