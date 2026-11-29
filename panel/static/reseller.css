@@ -35,3 +35,13 @@ button:hover{filter:brightness(1.08)}
 .login-panel button{width:100%}
 .login-error{color:var(--fg);min-height:22px}
 :root[data-theme=blue] .login-panel{box-shadow:0 14px 40px #16488610}
+
+header,nav{flex-wrap:wrap}
+.cards article{margin:0;border-inline-start:4px solid var(--accent)}
+.cards{margin-block:1.25rem}
+table,th,td{text-align:start}
+main>section{min-width:0}
+@media(min-width:900px){
+  main:has(.cards){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+  main:has(.cards)>:nth-child(-n+4){grid-column:1/-1;margin-block:0}
+}

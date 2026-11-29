@@ -33,6 +33,26 @@ class ResellerTests(unittest.TestCase):
         self.r2 = None
         self.device = self.register_device("12:23:34:45:56:67")
 
+    def test_reseller_edit_and_password_rotation(self):
+        account = self.create("before", "12345678")
+        endpoint = f"/admin/api/resellers/{account}"
+        session = self.login("before", "12345678")
+        self.assertEqual(self.c.patch(endpoint, headers=self.admin, json={"username": "after"}).status_code, 200)
+        self.login("after", "12345678")
+        for password, expected in [("1234567", 422), ("abcd!234", 200)]:
+            result = self.c.patch(endpoint, headers=self.admin, json={"username": "after", "password": password})
+            self.assertEqual(result.status_code, expected)
+        self.assertEqual(self.c.get("/reseller/api/state", headers=session).status_code, 401)
+        self.login("after", "abcd!234")
+
+    def test_language_switch(self):
+        for language, direction in [("en", "ltr"), ("ar", "rtl")]:
+            self.c.cookies.set("sega_lang", language)
+            for path in ["/", "/admin/login", "/reseller/login"]:
+                page = self.c.get(path)
+                self.assertIn(f'lang="{language}" dir="{direction}"', page.text)
+                self.assertIn("Cookie", page.headers["vary"])
+
     def register_device(self, mac):
         device_id = str(uuid.uuid4())
         response = self.c.post("/api/v1/register", json={

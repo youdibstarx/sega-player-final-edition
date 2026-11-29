@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Optional, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
-from fastapi.responses import FileResponse, JSONResponse
+from admin_auth import localized_asset
+from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.concurrency import run_in_threadpool
 from security import RateLimiter
@@ -421,10 +422,10 @@ async def device_config(device_id: str, request: Request):
 
 
 @APP.get("/admin/assets/{file_name}")
-def admin_asset(file_name: str, _: bool = Depends(admin_only)):
+def admin_asset(request: Request, file_name: str, _: bool = Depends(admin_only)):
     if file_name not in {"app.css", "app.js", "offers-admin.js", "resellers-admin.js"}:
         raise HTTPException(404)
-    return FileResponse(BASE / "static" / file_name)
+    return localized_asset(request, BASE / "static" / file_name)
 
 
 @APP.get("/admin/api/state")
@@ -547,27 +548,27 @@ class PersonalPlaylistInput(PlaylistInput):
 
 
 @APP.get("/")
-def home_page():
-    return FileResponse(BASE / "static" / "site.html")
+def home_page(request: Request):
+    return localized_asset(request, BASE / "static" / "site.html")
 
 
 @APP.get("/site/assets/{file_name}")
-def site_asset(file_name: str):
+def site_asset(request: Request, file_name: str):
     if file_name not in {"site.css", "theme.js", "offers.js"}:
         raise HTTPException(404)
-    return FileResponse(BASE / "static" / file_name)
+    return localized_asset(request, BASE / "static" / file_name)
 
 
 @APP.get("/portal")
-def portal_page():
-    return FileResponse(BASE / "static" / "portal.html")
+def portal_page(request: Request):
+    return localized_asset(request, BASE / "static" / "portal.html")
 
 
 @APP.get("/portal/assets/{file_name}")
-def portal_asset(file_name: str):
+def portal_asset(request: Request, file_name: str):
     if file_name not in {"portal.js", "portal.css"}:
         raise HTTPException(404)
-    return FileResponse(BASE / "static" / file_name)
+    return localized_asset(request, BASE / "static" / file_name)
 
 
 class PersonalPlaylistCreate(BaseModel):

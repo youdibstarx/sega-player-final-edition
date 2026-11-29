@@ -42,3 +42,11 @@
     }));
   });
 })();
+
+document.querySelectorAll('[data-language]').forEach(button => {
+  button.addEventListener('click', () => {
+    const next = document.documentElement.lang === 'ar' ? 'en' : 'ar';
+    document.cookie = 'sega_lang=' + next + '; Path=/; Max-Age=31536000; SameSite=Lax';
+    location.reload();
+  });
+});

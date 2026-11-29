@@ -8,7 +8,8 @@ import sqlite3
 import time
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from admin_auth import localized_asset
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 
 from security import check_login_attempt
@@ -59,7 +60,10 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
     class ResellerCreate(BaseModel):
         model_config = {"extra": "forbid"}
         username: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
-        password: str = Field(min_length=12, max_length=128)
+        password: str = Field(min_length=8, max_length=128)
+
+    class ResellerEdit(ResellerCreate):
+        password: str | None = Field(default=None, min_length=8, max_length=128)
 
     class CreditInput(BaseModel):
         model_config = {"extra": "forbid"}
@@ -86,7 +90,7 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
     def reseller_login_page(request: Request):
         if current_account(request) is not None:
             return RedirectResponse("/reseller", status_code=303)
-        return FileResponse(base / "static" / "reseller-login.html")
+        return localized_asset(request, base / "static" / "reseller-login.html")
 
     @router.post("/reseller/api/login")
     def reseller_login(payload: ResellerLogin, request: Request):
@@ -102,6 +106,8 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
         expiry = int(time.time()) + session_seconds
         with database() as db:
             db.execute("DELETE FROM reseller_sessions WHERE expires_at<=?", (int(time.time()),))
+            if not db.execute("SELECT 1 FROM resellers WHERE id=? AND enabled=1 AND password_hash=?", (row["id"], row["password_hash"])).fetchone():
+                raise HTTPException(401, "Invalid username or password")
             db.execute("INSERT INTO reseller_sessions(token_hash,reseller_id,expires_at) VALUES(?,?,?)",
                 (hashlib.sha256(token.encode("ascii")).hexdigest(), row["id"], expiry))
         response = JSONResponse({"logged_in": True})
@@ -127,7 +133,7 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
     def reseller_page(request: Request):
         if current_account(request) is None:
             return RedirectResponse("/reseller/login", status_code=303)
-        return FileResponse(base / "static" / "reseller.html")
+        return localized_asset(request, base / "static" / "reseller.html")
 
     @router.get("/reseller/assets/{name}")
     def reseller_asset(name: str, request: Request):
@@ -135,7 +141,7 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
             raise HTTPException(404)
         if name == "reseller.js" and current_account(request) is None:
             raise HTTPException(401, "Login required")
-        return FileResponse(base / "static" / name)
+        return localized_asset(request, base / "static" / name)
 
     @router.get("/admin/api/resellers")
     def list_resellers(_: bool = Depends(admin_only)):
@@ -157,6 +163,23 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
                     raise HTTPException(409, "Username already exists") from exc
                 raise
             return {"id": cur.lastrowid}
+
+    @router.patch("/admin/api/resellers/{reseller_id}")
+    def edit_reseller(reseller_id: int, data: ResellerEdit, _: bool = Depends(admin_only)):
+        new_hash = hash_password(data.password) if data.password is not None else None
+        with database() as db:
+            try:
+                updated = db.execute("UPDATE resellers SET username=? WHERE id=?", (data.username, reseller_id))
+            except sqlite3.IntegrityError as exc:
+                if "UNIQUE constraint failed: resellers.username" in str(exc):
+                    raise HTTPException(409, "Username already exists") from exc
+                raise
+            if not updated.rowcount:
+                raise HTTPException(404, "Reseller not found")
+            if new_hash:
+                db.execute("UPDATE resellers SET password_salt=?, password_hash=? WHERE id=?", (*new_hash, reseller_id))
+                db.execute("DELETE FROM reseller_sessions WHERE reseller_id=?", (reseller_id,))
+        return {"id": reseller_id}
 
     @router.post("/admin/api/resellers/{reseller_id}/credits")
     def add_credit(reseller_id: int, data: CreditInput, _: bool = Depends(admin_only)):
