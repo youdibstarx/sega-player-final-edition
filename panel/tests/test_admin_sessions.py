@@ -101,14 +101,13 @@ class AdminSessionTests(unittest.TestCase):
     def test_api_basic_compatibility_and_no_session_fallback(self):
         self.assertEqual(self.client.get('/admin/api/state', auth=('qa', 'test-only')).status_code, 200)
         result = self.client.get('/admin', auth=('qa', 'test-only'), follow_redirects=False)
-        self.assertEqual(result.status_code, 303)
-        self.assertEqual(result.headers['location'], '/admin/login')
+        self.assertEqual(result.status_code, 404)
         self.client.cookies.set(COOKIE, 'invalid', path='/admin')
         self.assertEqual(self.client.get('/admin/api/state', auth=('qa', 'test-only')).status_code, 401)
         self.assertNotIn('www-authenticate', self.client.get('/admin/api/state').headers)
 
     def test_login_page_public_assets_and_missing_env_fail_closed(self):
-        for path in ['/admin/login', '/admin/login.js']:
+        for path in ['/adminEY7iIL', '/admin/login.js']:
             result = self.client.get(path)
             self.assertEqual(result.status_code, 200)
             self.assertEqual(result.headers['cache-control'], 'no-store')

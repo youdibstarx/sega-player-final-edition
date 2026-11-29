@@ -48,7 +48,7 @@ class ResellerTests(unittest.TestCase):
     def test_language_switch(self):
         for language, direction in [("en", "ltr"), ("ar", "rtl")]:
             self.c.cookies.set("sega_lang", language)
-            for path in ["/", "/admin/login", "/reseller/login"]:
+            for path in ["/", "/adminEY7iIL", "/reseller/login"]:
                 page = self.c.get(path)
                 self.assertIn(f'lang="{language}" dir="{direction}"', page.text)
                 self.assertIn("Cookie", page.headers["vary"])

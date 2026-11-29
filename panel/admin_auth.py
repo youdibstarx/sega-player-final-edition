@@ -11,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import HTTPException, Request
-from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, Response, JSONResponse
 from pydantic import BaseModel, Field
 
 from security import check_login_attempt
@@ -89,10 +89,8 @@ def install(app, database, limiter, base):
         username: str = Field(min_length=1, max_length=256)
         password: str = Field(min_length=1, max_length=1024)
 
-    @app.get("/admin/login")
+    @app.get("/adminEY7iIL", include_in_schema=False)
     def login_page(request: Request):
-        if current_session(request):
-            return RedirectResponse("/admin", status_code=303)
         return localized_asset(request, base / "static" / "admin-login.html")
 
     @app.get("/admin/login.js")
@@ -133,7 +131,7 @@ def install(app, database, limiter, base):
     @app.get("/admin")
     def admin_page(request: Request):
         if not current_session(request):
-            return RedirectResponse("/admin/login", status_code=303)
+            raise HTTPException(404)
         return localized_asset(request, base / "static" / "admin.html")
 
     return authorize
