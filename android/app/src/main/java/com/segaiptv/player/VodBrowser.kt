@@ -293,17 +293,14 @@ internal fun PosterArtwork(title: VodTitle, modifier: Modifier, refreshPosters: 
 
 @Composable
 fun PlaylistScreen(config: AppConfig, identity: DeviceIdentity, loading: Boolean, warnings: String,
-    onRefresh: () -> Unit, onLocalFile: () -> Unit, onCopyMac: () -> Unit,
+    onRefresh: () -> Unit, onCopyMac: () -> Unit,
     onCopyKey: () -> Unit, modifier: Modifier = Modifier, playlists: List<Playlist> = config.playlists,
     activePlaylistId: Int? = null, onConnect: (Playlist) -> Unit = {}, onDelete: (Playlist) -> Unit = {}) {
     var selectedForAction by remember { mutableStateOf<Playlist?>(null) }
     var selectedForDelete by remember { mutableStateOf<Playlist?>(null) }
     Row(modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1.65f).fillMaxHeight()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                TvAction(tr(R.string.refresh_playlists), onClick = onRefresh)
-                TvAction(tr(R.string.open_m3u), onClick = onLocalFile)
-            }
+            TvAction(tr(R.string.refresh_playlists), onClick = onRefresh)
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 10.dp), color = v3Gold)
             if (warnings.isNotBlank()) Text(statusText(warnings), color = v3Gold, fontSize = 11.sp,
                 maxLines = 2, modifier = Modifier.padding(top = 6.dp))

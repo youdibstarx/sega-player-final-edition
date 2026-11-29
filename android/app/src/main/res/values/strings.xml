@@ -71,7 +71,6 @@
     <string name="episode_count">%1$d episodes</string>
     <string name="no_cover">No cover available</string>
     <string name="refresh_playlists">Refresh playlists</string>
-    <string name="open_m3u">Open local M3U</string>
     <string name="managed_playlist">Managed by your activation server • M3U Plus</string>
     <string name="no_playlists">No remote playlists assigned. Add one in your control panel.</string>
     <string name="other">Other</string>
