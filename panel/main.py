@@ -132,6 +132,10 @@ def initialize():
             created_at TEXT NOT NULL,
             last_seen TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS device_themes (
+            device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+            appearance TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS trial_claims (token TEXT PRIMARY KEY, device_id TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS playlists (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -404,6 +408,9 @@ async def device_config(device_id: str, request: Request):
     enabled = enabled_device(device)
     with database() as db:
         settings = dict(db.execute("SELECT * FROM settings WHERE id=1").fetchone())
+        override = db.execute("SELECT appearance FROM device_themes WHERE device_id=?", (device_id,)).fetchone()
+        if override:
+            settings = ThemeInput.model_validate_json(override["appearance"]).model_dump()
         if enabled:
             playlist_rows = db.execute("""
                 SELECT DISTINCT p.id,p.name,p.url FROM playlists p
@@ -439,7 +446,9 @@ def admin_state(_: bool = Depends(admin_only)):
             "SELECT id,name,url,is_global,created_at FROM playlists ORDER BY id DESC").fetchall()]
         assignments = [dict(row) for row in db.execute("SELECT device_id,playlist_id FROM device_playlists")]
         settings = dict(db.execute("SELECT * FROM settings WHERE id=1").fetchone())
-    return {"devices": devices, "playlists": playlists, "assignments": assignments, "settings": settings}
+        themes = {row["device_id"]: ThemeInput.model_validate_json(row["appearance"]).model_dump()
+                  for row in db.execute("SELECT device_id, appearance FROM device_themes")}
+    return {"device_themes": themes, "devices": devices, "playlists": playlists, "assignments": assignments, "settings": settings}
 
 
 @APP.put("/admin/api/devices/{device_id}")
@@ -497,6 +506,25 @@ def set_assignments(device_id: str, payload: AssignmentInput, _: bool = Depends(
         db.execute("DELETE FROM device_playlists WHERE device_id=?", (device_id,))
         db.executemany("INSERT INTO device_playlists(device_id,playlist_id) VALUES(?,?)",
                        [(device_id, p) for p in set(payload.playlist_ids)])
+    return {"saved": True}
+
+
+@APP.put("/admin/api/devices/{device_id}/theme")
+def set_device_theme(device_id: str, payload: ThemeInput, _: bool = Depends(admin_only)):
+    with database() as db:
+        cursor = db.execute("""INSERT INTO device_themes(device_id, appearance)
+            SELECT id, ? FROM devices WHERE id=?
+            ON CONFLICT(device_id) DO UPDATE SET appearance=excluded.appearance""",
+            (payload.model_dump_json(), device_id))
+        if not cursor.rowcount:
+            raise HTTPException(404, "Device not found")
+    return {"saved": True}
+
+
+@APP.delete("/admin/api/devices/{device_id}/theme")
+def clear_device_theme(device_id: str, _: bool = Depends(admin_only)):
+    with database() as db:
+        db.execute("DELETE FROM device_themes WHERE device_id=?", (device_id,))
     return {"saved": True}
 
 
