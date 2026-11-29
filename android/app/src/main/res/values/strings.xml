@@ -103,6 +103,8 @@
     <string name="theme_classic">Carbon Red</string>
     <string name="theme_ocean">Ocean Blue</string>
     <string name="theme_emerald">Emerald Green</string>
+    <string name="theme_sunset">Sunset Orange</string>
+    <string name="theme_managed">The theme is set by the administrator.</string>
     <string name="theme_hint">Choose a theme. Changes apply immediately and are saved on this device.</string>
     <string name="preferences_group">Appearance and language</string>
     <string name="channel_order">Channel order</string>
@@ -112,6 +114,7 @@
     <string name="order_manual">Custom · choose a category</string>
     <string name="order_edit">Reorder channels</string>
     <string name="order_save">Save order</string>
+    <string name="bouquet_order">Reorder bouquets</string>
     <string name="update_group">App updates</string>
     <string name="update_check">Check for updates</string>
     <string name="update_checking">Checking for updates…</string>
@@ -121,5 +124,56 @@
     <string name="update_failed">Could not check or install the update. Try again.</string>
     <string name="update_downloading">Downloading and verifying the APK…</string>
     <string name="update_permission">Allow installation from this app, then return and tap Update.</string>
+
+    <string name="subscriptions_title">My subscriptions</string>
+    <string name="playlist_choose_action">Choose an action for this playlist.</string>
+    <string name="playlist_connect">Connect</string>
+    <string name="playlist_delete">Remove from this app</string>
+    <string name="playlist_delete_title">Remove playlist?</string>
+    <string name="playlist_delete_message">This hides the playlist on this device. It remains assigned in your control panel.</string>
+    <string name="playlist_active">Connected</string>
+    <string name="connection_settings">Connection</string>
+    <string name="dns_hint">DNS applies to this app. Reopen playback after changing it. While a VPN is active, its DNS is used.</string>
+    <string name="dns_automatic">Automatic · device DNS</string>
+    <string name="vpn_hint">Import your WireGuard .conf profile. The VPN routes this app only, according to your profile. Connecting replaces another active VPN. No automatic reconnect or kill switch.</string>
+    <string name="vpn_connected">VPN tunnel enabled</string>
+    <string name="vpn_disconnected">VPN disconnected</string>
+    <string name="vpn_profile_saved">Profile saved securely on this device</string>
+    <string name="vpn_import">Import WireGuard .conf</string>
+    <string name="vpn_connect">Connect VPN</string>
+    <string name="vpn_disconnect">Disconnect VPN</string>
+    <string name="vpn_remove">Remove saved profile</string>
+    <string name="vpn_error">Unable to complete this operation. Check the WireGuard profile and Android VPN permission.</string>
+    <string name="weather_choose">Choose weather city</string>
+    <string name="weather_unavailable">Weather unavailable</string>
+    <string name="weather_loading">Loading weather…</string>
+    <string name="weather_attribution">Forecast: MET Norway · CC BY 4.0</string>
+    <string name="weather_privacy">Choose a city to send its coordinates to MET Norway for weather. GPS is not used.</string>
+    <string name="weather_custom">Another city (coordinates)</string>
+    <string name="weather_city">City name</string>
+    <string name="weather_lat">Latitude (e.g. 33.59)</string>
+    <string name="weather_lon">Longitude (e.g. -7.62)</string>
+    <string name="weather_disable">Hide weather</string>
+    <string name="app_activation_expiry">App activation expires</string>
+    <string name="provider_expiry">M3U subscription expires</string>
+    <string name="subscription_loading">Checking expiry…</string>
+    <string name="subscription_unknown">Expiry unavailable</string>
+    <string name="subscription_expired">Expired</string>
+    <string name="subscription_unlimited">Unlimited</string>
+    <string name="subscription_days">%1$d days left</string>
+    <string name="connection_and_updates">Connection and updates</string>
+    <string name="refresh_posters">Refresh posters</string>
+    <string name="recovery_title">Recover server connection</string>
+    <string name="recovery_explanation">Internet is available, but the panel cannot be reached. Enter a new official server address from your administrator.</string>
+    <string name="recovery_url">New server address</string>
+    <string name="recovery_connect">Verify and connect</string>
+    <string name="recovery_retry">Retry known servers</string>
+    <string name="recovery_invalid">Enter a valid HTTPS domain.</string>
+    <string name="recovery_offline">No validated internet connection. Check your network.</string>
+    <string name="recovery_key_missing">This build lacks the recovery verification key. Contact the administrator.</string>
+    <string name="recovery_unreachable">Cannot reach the recovery endpoint. Check the address and try again.</string>
+    <string name="recovery_untrusted">This server did not provide a trusted, current configuration.</string>
+    <string name="recovery_storage">Could not save the verified configuration.</string>
 </resources>
+
 

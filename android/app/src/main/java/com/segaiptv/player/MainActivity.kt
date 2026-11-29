@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         CrashDiagnostics.install(applicationContext)
+        NetworkClient.initialize(applicationContext)
         window.statusBarColor = android.graphics.Color.rgb(9, 9, 14)
         window.navigationBarColor = android.graphics.Color.rgb(9, 9, 14)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -112,20 +113,28 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
     var channelsLoading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var playlistErrors by remember { mutableStateOf("") }
-    var remoteChannels by remember { mutableStateOf<List<Channel>>(emptyList()) }
-    var selectedChannels by remember { mutableStateOf<List<Channel>>(emptyList()) }
-    var localChannels by remember { mutableStateOf<List<Channel>>(emptyList()) }
+    var remoteChannels by remember { mutableStateOf<List<Channel>>(emptyList(), referentialEqualityPolicy()) }
+    var selectedChannels by remember { mutableStateOf<List<Channel>>(emptyList(), referentialEqualityPolicy()) }
+    var localChannels by remember { mutableStateOf<List<Channel>>(emptyList(), referentialEqualityPolicy()) }
+    var verifiedAt by remember { mutableStateOf<Long?>(null) }
     var refreshToken by remember { mutableIntStateOf(0) }
     var activationToken by remember { mutableIntStateOf(0) }
     var catalogueToken by remember { mutableIntStateOf(-1) }
     var catalogueSources by remember { mutableStateOf<List<Playlist>?>(null) }
     var hasLoadedOnce by remember { mutableStateOf(false) }
+    var recoveryRequired by remember { mutableStateOf(false) }
+    var recoveryBusy by remember { mutableStateOf(false) }
+    var recoveryResult by remember { mutableStateOf<BackendEndpoints.RecoveryResult?>(null) }
     var page by remember { mutableStateOf("home") }
     var playing by remember { mutableStateOf<Channel?>(null) }
+    var activePlaylistId by remember { mutableStateOf(identity.activePlaylistId()) }
+    var hiddenPlaylistIds by remember { mutableStateOf(identity.hiddenPlaylistIds()) }
     val categoryMemory = remember { CategoryMemory() }
     var favorites by remember { mutableStateOf(identity.readFavorites()) }
     val color = appTheme.accent
-    val allChannels = remember(remoteChannels, localChannels, selectedChannels) { (remoteChannels + localChannels + selectedChannels).distinctBy { it.url } }
+    val allChannels = rememberCatalogueWork<List<Channel>>(emptyList(), remoteChannels, localChannels, selectedChannels) { (remoteChannels + localChannels + selectedChannels).distinctBy { it.url } }
+    val availablePlaylists = config.playlists.filterNot { it.id in hiddenPlaylistIds }
+    val activePlaylists = availablePlaylists.filter { it.id == activePlaylistId }
     val isTv = remember(context) {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
             (context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)
@@ -136,57 +145,98 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
         page = "home"
     }
 
+    fun clearAccess() {
+        categoryMemory.clear()
+        playing = null
+        config = AppConfig()
+        remoteChannels = emptyList()
+        selectedChannels = emptyList()
+        localChannels = emptyList()
+        catalogueSources = null
+        catalogueToken = -1
+        page = "home"
+    }
+
+    LaunchedEffect(verifiedAt) {
+        val verified = verifiedAt ?: return@LaunchedEffect
+        while (true) {
+            val remaining = AccessGrace.remaining(verified, android.os.SystemClock.elapsedRealtime())
+            if (remaining == 0L) {
+                clearAccess()
+                message = "تعذر تجديد التحقق من الاشتراك. اتصل بالخادم لإعادة التحقق."
+                break
+            }
+            // Recheck monotonic time after resume, including time spent in deep sleep.
+            delay(minOf(remaining, 60_000L))
+        }
+    }
+
     LaunchedEffect(Unit) {
         while (true) {
             delay(5 * 60 * 1000L)
-            if (!channelsLoading) activationToken++
+            if (!channelsLoading && !recoveryBusy && !recoveryRequired) activationToken++
         }
     }
 
     LaunchedEffect(refreshToken, activationToken) {
-        loading = !hasLoadedOnce
+        loading = !hasLoadedOnce || recoveryRequired
+        recoveryRequired = false
+        recoveryResult = null
         channelsLoading = false
         message = ""
         try {
             val freshConfig = loadConfig(identity)
+            verifiedAt = android.os.SystemClock.elapsedRealtime()
             config = freshConfig
+            RemoteThemePolicy.id = freshConfig.themeId
             hasLoadedOnce = true
             loading = false
             if (!freshConfig.active) { playing = null; categoryMemory.clear() }
-            if (freshConfig.active && catalogueNeedsRefresh(catalogueToken, refreshToken, catalogueSources, freshConfig.playlists)) {
+            val availablePlaylists = freshConfig.playlists.filterNot { it.id in hiddenPlaylistIds }
+            val selectedPlaylistId = activePlaylistId?.takeIf { id -> availablePlaylists.any { it.id == id } }
+                ?: availablePlaylists.firstOrNull()?.id
+            if (activePlaylistId != selectedPlaylistId) {
+                activePlaylistId = selectedPlaylistId
+                identity.saveActivePlaylistId(selectedPlaylistId)
+            }
+            val activePlaylists = availablePlaylists.filter { it.id == selectedPlaylistId }
+            if (freshConfig.active && catalogueNeedsRefresh(catalogueToken, refreshToken, catalogueSources, activePlaylists)) {
                 channelsLoading = true
                 playlistErrors = ""
-                selectedChannels = FavoriteCatalogue.read(context, favorites, freshConfig.playlists)
+                selectedChannels = FavoriteCatalogue.read(context, favorites, activePlaylists)
                 // Reuse loaded objects on manual refresh instead of deserializing a second library.
-                val existing = remoteChannels.groupBy { it.sourceUrl }
+                val existing = withContext(kotlinx.coroutines.Dispatchers.Default) { remoteChannels.groupBy { it.sourceUrl } }
                 val cached = mutableMapOf<Int, List<Channel>>()
-                for (playlist in freshConfig.playlists.filter { XtreamSource.from(it.url) == null }.take(30)) {
+                for (playlist in activePlaylists.filter { XtreamSource.from(it.url) == null }.take(30)) {
                     cached[playlist.id] = existing[playlist.url] ?: LibraryCache.read(context, playlist)
                 }
-                remoteChannels = cached.values.flatten()
+                remoteChannels = withContext(kotlinx.coroutines.Dispatchers.Default) { cached.values.flatten() }
                 LibraryCache.prune(context, freshConfig.playlists)
                 val loaded = mutableListOf<Channel>()
                 val failed = mutableListOf<String>()
-                for (playlist in freshConfig.playlists.filter { XtreamSource.from(it.url) == null }.take(30)) {
-                    try {
-                        val fresh = Api.downloadPlaylist(playlist)
-                        val result = mergeCachedCatalogue(fresh, cached.remove(playlist.id).orEmpty())
-                        loaded += result.entries
-                        if (fresh.warnings.isEmpty() || fresh.entries.isNotEmpty())
-                            LibraryCache.write(context, playlist, result.entries)
-                        failed += result.warnings.map { "${playlist.name}: $it" }
-                        val pendingIds = freshConfig.playlists.filter { XtreamSource.from(it.url) == null }.take(30).dropWhile { it.id != playlist.id }.drop(1).map { it.id }
-                        remoteChannels = loaded + pendingIds.flatMap { cached[it].orEmpty() }
-
-                    }
-                    catch (ex: Exception) {
-                        if (ex is CancellationException) throw ex
-                        loaded += cached[playlist.id].orEmpty()
-                        failed += "${playlist.name}: " + (if (cached[playlist.id].orEmpty().isNotEmpty())
-                            "saved catalogue; refresh unavailable" else "download unavailable")
-                    }
+                val forceRefresh = refreshToken > 0 && refreshToken != catalogueToken
+                for (playlist in activePlaylists.filter { XtreamSource.from(it.url) == null }.take(30)) {
+                    val saved = cached[playlist.id].orEmpty()
+                    val needsDownload = forceRefresh || saved.isEmpty()
+                    val result = refreshVisiblePlaylist(saved,
+                        download = { publish -> Api.downloadPlaylistProgressive(playlist, publish) },
+                        onPartial = { partial ->
+                            val prefix = loaded.toList()
+                            val pending = cached.filterKeys { it != playlist.id }.values.toList()
+                            remoteChannels = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                prefix + partial + pending.flatten()
+                            }
+                        }, forceRefresh = forceRefresh)
+                    loaded += result.entries
+                    // Never overwrite the last complete disk snapshot with a failed prefix.
+                    if (needsDownload && result.warnings.isEmpty()) LibraryCache.write(context, playlist, result.entries)
+                    cached.remove(playlist.id)
+                    failed += result.warnings.map { "${playlist.name}: $it" }
+                    val prefix = loaded.toList()
+                    val pending = cached.values.toList()
+                    remoteChannels = withContext(kotlinx.coroutines.Dispatchers.Default) { prefix + pending.flatten() }
                 }
-                remoteChannels = loaded
+                remoteChannels = loaded.toList()
                 val uriString = identity.localUri
                 if (!uriString.isNullOrBlank()) {
                     localChannels = runCatching { Api.readLocalPlaylist(context, android.net.Uri.parse(uriString)) }
@@ -194,7 +244,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
                 }
                 if (failed.isNotEmpty()) playlistErrors = failed.joinToString("\n")
                 catalogueToken = refreshToken
-                catalogueSources = freshConfig.playlists
+                catalogueSources = activePlaylists
                 channelsLoading = false
             } else if (!freshConfig.active) {
                 remoteChannels = emptyList()
@@ -204,21 +254,29 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
             }
         } catch (ex: Exception) {
             if (ex is CancellationException) throw ex
-            if (ex is BackendAccessDenied) {
-                categoryMemory.clear()
-                playing = null
-                config = AppConfig()
-                remoteChannels = emptyList()
-                selectedChannels = emptyList()
-                localChannels = emptyList()
-                catalogueSources = null
-                catalogueToken = -1
-                page = "home"
+            val lastVerified = verifiedAt
+            recoveryRequired = BackendEndpoints.canOfferRecovery(lastVerified == null,
+                BackendEndpoints.hasValidatedInternet(context), ex)
+            val graceExpired = lastVerified == null ||
+                AccessGrace.remaining(lastVerified, android.os.SystemClock.elapsedRealtime()) == 0L
+            if (ex is BackendAccessDenied || graceExpired) {
+                clearAccess()
             }
             hasLoadedOnce = true
             loading = false
             channelsLoading = false
-            message = "تعذر الاتصال بالخادم. حاول التحديث من جديد."
+            message = when (ex) {
+                is BackendHttpError -> "الخادم ردّ برمز HTTP ${ex.statusCode}."
+                is BackendAccessDenied -> "الخادم رفض مفتاح الجهاز (401/403)."
+                is BackendTransportFailure -> when (ex.reason) {
+                    BackendTransportFailure.Reason.DNS -> "تعذر حلّ عنوان الخادم (DNS) على هذا الجهاز."
+                    BackendTransportFailure.Reason.TLS -> "تعذر التحقق من شهادة HTTPS على هذا الجهاز."
+                    BackendTransportFailure.Reason.TIMEOUT -> "انتهت مهلة الاتصال بالخادم."
+                    BackendTransportFailure.Reason.CONNECTION -> "تعذر فتح اتصال بالخادم."
+                    BackendTransportFailure.Reason.UNKNOWN -> "فشل الاتصال قبل وصول ردّ من الخادم."
+                }
+                else -> "تعذر الاتصال بالخادم. حاول التحديث من جديد."
+            }
         }
     }
 
@@ -274,6 +332,22 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
                         Spacer(Modifier.height(15.dp))
                         Text(tr(R.string.connecting), color = mutedColor)
                     }
+                } else if (recoveryRequired) {
+                    ServerRecoveryScreen(recoveryBusy, recoveryResult, onConnect = { address ->
+                        if (!recoveryBusy) {
+                            recoveryBusy = true
+                            recoveryResult = null
+                            scope.launch {
+                                try {
+                                    val result = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        BackendEndpoints.recover(context.applicationContext, address)
+                                    }
+                                    if (result == BackendEndpoints.RecoveryResult.SAVED) refreshToken++
+                                    else recoveryResult = result
+                                } finally { recoveryBusy = false }
+                            }
+                        }
+                    }, onRetry = { if (!recoveryBusy) refreshToken++ })
                 } else if (!config.active) {
                     DeviceActivationScreen(identity, message, onRefresh = { refreshToken++ },
                         copyMac = { clipboard.setText(AnnotatedString(identity.virtualMac)) },
@@ -281,7 +355,27 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
                 } else {
                     screenState.SaveableStateProvider(page) {
                     TvShell(
-                        config = config, identity = identity, page = page,
+                        config = config.copy(playlists = activePlaylists), allPlaylists = availablePlaylists,
+                        activePlaylistId = activePlaylistId, identity = identity, page = page,
+                        onConnectPlaylist = { playlist ->
+                            if (activePlaylistId != playlist.id) {
+                                activePlaylistId = playlist.id
+                                identity.saveActivePlaylistId(playlist.id)
+                                categoryMemory.clear()
+                                refreshToken++
+                            }
+                        },
+                        onDeletePlaylist = { playlist ->
+                            hiddenPlaylistIds = hiddenPlaylistIds + playlist.id
+                            identity.saveHiddenPlaylistIds(hiddenPlaylistIds)
+                            if (activePlaylistId == playlist.id) {
+                                val next = config.playlists.firstOrNull { it.id !in hiddenPlaylistIds }?.id
+                                activePlaylistId = next
+                                identity.saveActivePlaylistId(next)
+                                categoryMemory.clear()
+                            }
+                            refreshToken++
+                        },
                         refreshToken = refreshToken, categoryMemory = categoryMemory, onCategoryLoaded = {
                             selectedChannels = (it + selectedChannels.filter { ch -> ch.url in favorites }).distinctBy { ch -> ch.url }
                             val snapshots = allChannels.filter { ch -> ch.url in favorites } + it.filter { ch -> ch.url in favorites }
@@ -723,6 +817,8 @@ private fun VideoScreen(channel: Channel, accent: Color, onBack: () -> Unit,
     isFavorite: Boolean, onFavorite: () -> Unit) {
     PlaybackScreen(channel, accent, onBack, isFavorite, onFavorite)
 }
+
+
 
 
 

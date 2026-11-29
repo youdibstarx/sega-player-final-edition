@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,7 +19,7 @@ import java.security.MessageDigest
 import java.util.UUID
 
 // Protect the UI from very large playlists while reading the source as a stream.
-private const val MAX_CHANNELS_PER_PLAYLIST = 50000
+private const val MAX_CHANNELS_PER_PLAYLIST = 150000
 
 data class Playlist(val id: Int, val name: String, val url: String)
 data class Channel(val name: String, val url: String, val category: String, val logo: String, val playlist: String,
@@ -31,11 +33,12 @@ data class AppConfig(
     val accent: String = "#E5474C",
     val background: String = "",
     val logo: String = "",
+    val themeId: String = "device",
     val expires: String = "",
     val playlists: List<Playlist> = emptyList()
 )
 
-class DeviceIdentity(private val context: Context) {
+class DeviceIdentity(internal val context: Context) {
     private val prefs = context.getSharedPreferences("segaiptv_identity", Context.MODE_PRIVATE)
     val id: String by lazy {
         prefs.getString("device_id", null) ?: UUID.randomUUID().toString().also {
@@ -58,6 +61,21 @@ class DeviceIdentity(private val context: Context) {
         get() = prefs.getString("local_uri", null)
         set(value) { prefs.edit().putString("local_uri", value).apply() }
 
+    fun activePlaylistId(): Int? = prefs.getInt("active_playlist_id", -1).takeIf { it >= 0 }
+
+    fun saveActivePlaylistId(id: Int?) {
+        prefs.edit().putInt("active_playlist_id", id ?: -1).apply()
+    }
+
+    fun hiddenPlaylistIds(): Set<Int> = runCatching {
+        val arr = JSONArray(prefs.getString("hidden_playlist_ids", "[]"))
+        (0 until arr.length()).map { arr.getInt(it) }.toSet()
+    }.getOrDefault(emptySet())
+
+    fun saveHiddenPlaylistIds(ids: Set<Int>) {
+        prefs.edit().putString("hidden_playlist_ids", JSONArray(ids.toList()).toString()).apply()
+    }
+
     fun readFavorites(): Set<String> = runCatching {
         val arr = JSONArray(prefs.getString("favorites", "[]"))
         (0 until arr.length()).map { arr.getString(it) }.toSet()
@@ -74,13 +92,34 @@ object Api {
             put("device_id", identity.id)
             put("mac_alias", identity.virtualMac)
             put("device_key", identity.key)
+            val androidId = android.provider.Settings.Secure.getString(
+                identity.context.contentResolver, android.provider.Settings.Secure.ANDROID_ID)
+            if (!androidId.isNullOrBlank()) put("trial_token",
+                MessageDigest.getInstance("SHA-256").digest(("sega-trial-v1:" + androidId).toByteArray())
+                    .joinToString("") { "%02x".format(it.toInt() and 255) })
         }
-        fun signedRequest(path: String, method: String, body: String? = null, key: String? = null): JSONObject {
-            val proof = if (BuildConfig.DEVICE_PROOF) DeviceProof.headers(identity.id, method, path, body) else emptyMap()
-            return BackendTransport.request(BackendAddress.value(), path, method, body, key, proof)
+        val (selected, response) = BackendEndpoints.failover(BackendEndpoints.resolve(identity.context)) { base ->
+            fun signedRequest(path: String, method: String, body: String? = null, key: String? = null): JSONObject {
+                val proof = if (BuildConfig.DEVICE_PROOF) DeviceProof.headers(identity.id, method, path, body) else emptyMap()
+                return BackendTransport.request(base, path, method, body, key, proof)
+            }
+            if (BuildConfig.DEVICE_PROOF) {
+                // The existing 0.5.15 APK failed before registration when a deployed panel
+                // had not yet added /api/v1/time. Clock bootstrap is optional: do not
+                // disable proof or block device registration on a missing clock endpoint.
+                val unixSeconds = try {
+                    val serverTime = BackendTransport.request(base, "/api/v1/time", "GET")
+                    serverTime.getLong("unix_seconds")
+                } catch (ex: Exception) {
+                    if (ex is kotlinx.coroutines.CancellationException) throw ex
+                    System.currentTimeMillis() / 1000
+                }
+                DeviceProof.synchronize(unixSeconds)
+            }
+            signedRequest("/api/v1/register", "POST", payload.toString())
+            signedRequest("/api/v1/config?device_id=${identity.id}", "GET", key = identity.key)
         }
-        signedRequest("/api/v1/register", "POST", payload.toString())
-        val response = signedRequest("/api/v1/config?device_id=${identity.id}", "GET", key = identity.key)
+        BackendAddress.select(selected)
         val rawPlaylists = response.optJSONArray("playlists") ?: JSONArray()
         val lists = (0 until rawPlaylists.length()).map { n ->
             val p = rawPlaylists.getJSONObject(n)
@@ -92,6 +131,7 @@ object Api {
             accent = response.optString("accent_color", "#E5474C"),
             background = response.optString("background_url", ""),
             logo = response.optString("logo_url", ""),
+            themeId = response.optString("theme_id", "device"),
             expires = response.optString("expires_at", "").takeUnless { it == "null" } ?: "",
             playlists = lists
         )
@@ -108,8 +148,41 @@ object Api {
         XtreamCatalogue.load(playlist, m3u, m3uFailed)
     }
 
+    suspend fun downloadPlaylistProgressive(playlist: Playlist,
+        onPartial: suspend (List<Channel>) -> Unit): PlaylistLoad = kotlinx.coroutines.coroutineScope {
+        val batches = kotlinx.coroutines.channels.Channel<List<Channel>>(kotlinx.coroutines.channels.Channel.CONFLATED)
+        val consumer = launch { for (batch in batches) onPartial(batch) }
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val job = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
+                val connection = NetworkClient.open(URL(PlaylistSource.normalize(playlist.url)))
+                connection.connectTimeout = 14000; connection.readTimeout = 18000
+                connection.setRequestProperty("Accept", "audio/x-mpegurl, text/plain, */*")
+                try {
+                    check(connection.responseCode in 200..299) { "Playlist unavailable" }
+                    connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                        val lines = reader.lineSequence().iterator()
+                        var first = ""
+                        while (first.isBlank() && lines.hasNext()) { job?.ensureActive(); first = lines.next().trim().trimStart('﻿') }
+                        require(first.startsWith("#EXTM3U", true) || first.startsWith("#EXTINF", true)) { "Invalid M3U" }
+                        M3uParser.parseLines(sequenceOf(first) + lines.asSequence(), playlist.name, connection.url.toString(),
+                            onPartial = { batches.trySend(it) }, check = { job?.ensureActive() }, sourceUrl = playlist.url)
+                    }
+                } finally { connection.disconnect() }
+            }
+            batches.close(); consumer.join()
+            PlaylistLoad(result)
+        } catch (ex: Exception) {
+            if (ex is kotlinx.coroutines.CancellationException) throw ex
+            // Deliver the last parsed prefix before reporting a truncated/failed response.
+            // Cancelling the consumer here discarded already downloaded channels.
+            batches.close(); consumer.join()
+            throw ex
+        } finally { batches.cancel(); consumer.cancel() }
+    }
+
     private fun downloadSource(source: String, listName: String): List<Channel> {
-        val connection = URL(source).openConnection() as HttpURLConnection
+        val connection = NetworkClient.open(URL(source))
         connection.connectTimeout = 14000
         connection.readTimeout = 18000
         connection.setRequestProperty("Accept", "audio/x-mpegurl, application/vnd.apple.mpegurl, text/plain, */*")
@@ -152,7 +225,11 @@ object M3uParser {
     fun parse(text: String, listName: String, baseUrl: String): List<Channel> =
         parseLines(text.lineSequence(), listName, baseUrl)
 
-    fun parseLines(lines: Sequence<String>, listName: String, baseUrl: String): List<Channel> {
+    fun parseLines(lines: Sequence<String>, listName: String, baseUrl: String,
+        onPartial: (List<Channel>) -> Unit = {}, check: () -> Unit = {}, sourceUrl: String = baseUrl): List<Channel> {
+        var published = 0
+        var lastPublish = System.nanoTime()
+        var characters = 0L
         val channels = mutableListOf<Channel>()
         var title = ""
         var group = "غير مصنف"
@@ -160,60 +237,77 @@ object M3uParser {
         var directiveGroup = ""
         var details = emptyMap<String, String>()
         var epgUrl = ""
-        for (line in lines) {
-            val trimmed = line.trim().trimStart('\uFEFF')
-            when {
-                trimmed.startsWith("#EXTM3U", ignoreCase = true) -> {
-                    val attrs = attribute.findAll(trimmed).associate {
-                        it.groupValues[1].lowercase(java.util.Locale.ROOT) to
-                            it.groupValues[2].ifEmpty { it.groupValues[3] }.ifEmpty { it.groupValues[4] }
+        try {
+            for (line in lines) {
+                check()
+                characters += line.length
+                require(characters <= 128L * 1024 * 1024) { "Playlist too large" }
+                val trimmed = line.trim().trimStart('\uFEFF').replace('“', '"').replace('”', '"').replace("&quot;", "\"")
+                when {
+                    trimmed.startsWith("#EXTM3U", ignoreCase = true) -> {
+                        val attrs = attribute.findAll(trimmed).associate {
+                            it.groupValues[1].lowercase(java.util.Locale.ROOT) to
+                                it.groupValues[2].ifEmpty { it.groupValues[3] }.ifEmpty { it.groupValues[4] }
+                        }
+                        val value = (attrs["x-tvg-url"] ?: attrs["url-tvg"] ?: attrs["tvg-url"]).orEmpty()
+                        epgUrl = value.split(',').map { it.trim() }.firstNotNullOfOrNull { candidate ->
+                            runCatching { URI(baseUrl).resolve(PlaylistSource.normalize(candidate)).toString() }.getOrNull()
+                                ?.takeIf { candidate.isNotBlank() && (it.startsWith("https://") || it.startsWith("http://")) }
+                        }.orEmpty()
                     }
-                    val value = (attrs["x-tvg-url"] ?: attrs["url-tvg"] ?: attrs["tvg-url"]).orEmpty()
-                    epgUrl = value.split(',').map { it.trim() }.firstNotNullOfOrNull { candidate ->
-                        runCatching { URI(baseUrl).resolve(PlaylistSource.normalize(candidate)).toString() }.getOrNull()
-                            ?.takeIf { candidate.isNotBlank() && (it.startsWith("https://") || it.startsWith("http://")) }
-                    }.orEmpty()
-                }
-                trimmed.startsWith("#EXTINF", ignoreCase = true) -> {
-                    val separator = titleSeparator(trimmed)
-                    val metadata = if (separator < 0) trimmed else trimmed.substring(0, separator)
-                    val attrs = attribute.findAll(metadata).associate { it.groupValues[1].lowercase(java.util.Locale.ROOT) to (it.groupValues[2].ifEmpty { it.groupValues[3] }.ifEmpty { it.groupValues[4] }) }
-                    details = attrs
-                    title = (if (separator < 0) attrs["tvg-name"].orEmpty() else trimmed.substring(separator + 1)).trim()
-                        .ifBlank { attrs["tvg-name"].orEmpty().ifBlank { "قناة" } }
-                    group = attrs["group-title"].orEmpty().ifBlank { attrs["group"].orEmpty() }.ifBlank { directiveGroup }.ifBlank { "غير مصنف" }
-                    logo = listOf("poster", "cover", "tvg-logo", "logo", "stream-icon")
-                        .firstNotNullOfOrNull { attrs[it]?.takeIf { value -> value.isNotBlank() } }.orEmpty()
-                    logo = runCatching { URI(baseUrl).resolve(logo.replace("&amp;", "&")).toString() }
-                        .getOrDefault(logo).takeIf { logo.isNotBlank() && (it.startsWith("https://") || it.startsWith("http://")) }.orEmpty()
-                }
-                trimmed.startsWith("#EXTGRP:", ignoreCase = true) -> {
-                    directiveGroup = trimmed.substringAfter(':').trim()
-                    group = directiveGroup.ifBlank { "غير مصنف" }
-                }
-                trimmed.isNotBlank() && !trimmed.startsWith('#') -> {
-                    val resolved = runCatching {
-                        if (baseUrl.isNotBlank()) URI(baseUrl).resolve(trimmed).toString() else trimmed
-                    }.getOrDefault(trimmed)
-                    if (resolved.startsWith("http://", true) || resolved.startsWith("https://", true)) {
-                        channels += Channel(title.ifBlank { "قناة ${channels.size + 1}" }, resolved, group, logo, listName,
-                            mediaType = details["media-type"] ?: details["tvg-type"] ?: details["type"].orEmpty(),
-                            seriesTitle = details["series-title"] ?: details["show-title"].orEmpty(),
-                            season = (details["season"] ?: details["season-number"])?.toIntOrNull(),
-                            episode = (details["episode"] ?: details["episode-number"])?.toIntOrNull(),
-                            description = details["plot"] ?: details["description"].orEmpty(),
-                            sourceUrl = baseUrl, seriesId = details["series-id"].orEmpty(),
-                            streamId = details["stream-id"].orEmpty(),
-                            epgId = details["tvg-id"].orEmpty(), epgUrl = epgUrl)
+                    trimmed.startsWith("#EXTINF", ignoreCase = true) -> {
+                        val separator = titleSeparator(trimmed)
+                        val attrs = attribute.findAll(trimmed).associate { it.groupValues[1].lowercase(java.util.Locale.ROOT) to (it.groupValues[2].ifEmpty { it.groupValues[3] }.ifEmpty { it.groupValues[4] }) }
+                        details = attrs
+                        val trailingAttribute = attribute.findAll(trimmed).firstOrNull { it.range.first > separator && separator >= 0 && it.groupValues[1].lowercase(java.util.Locale.ROOT) in setOf("group-title", "group", "tvg-logo", "logo", "poster", "cover", "tvg-name") }?.range?.first
+                        title = (if (separator < 0) attrs["tvg-name"].orEmpty() else trimmed.substring(separator + 1, trailingAttribute ?: trimmed.length)).trim()
+                            .ifBlank { attrs["tvg-name"].orEmpty().ifBlank { "قناة" } }
+                        group = attrs["group-title"].orEmpty().ifBlank { attrs["group"].orEmpty() }.ifBlank { directiveGroup }.ifBlank { "غير مصنف" }
+                        logo = listOf("poster", "cover", "tvg-logo", "logo", "stream-icon")
+                            .firstNotNullOfOrNull { attrs[it]?.takeIf { value -> value.isNotBlank() } }.orEmpty()
+                        logo = runCatching { URI(baseUrl).resolve(logo.replace("&amp;", "&")).toString() }
+                            .getOrDefault(logo).takeIf { logo.isNotBlank() && (it.startsWith("https://") || it.startsWith("http://")) }.orEmpty()
                     }
-                    title = ""; group = "غير مصنف"; logo = ""; details = emptyMap()
+                    trimmed.startsWith("#EXTGRP:", ignoreCase = true) -> {
+                        directiveGroup = trimmed.substringAfter(':').trim()
+                        group = directiveGroup.ifBlank { "غير مصنف" }
+                    }
+                    trimmed.isNotBlank() && !trimmed.startsWith('#') -> {
+                        val resolved = runCatching {
+                            if (baseUrl.isNotBlank()) URI(baseUrl).resolve(trimmed).toString() else trimmed
+                        }.getOrDefault(trimmed)
+                        if (resolved.startsWith("http://", true) || resolved.startsWith("https://", true)) {
+                            kotlin.check(channels.size < MAX_CHANNELS_PER_PLAYLIST) { "Playlist too large" }
+                            channels += Channel(title.ifBlank { "قناة ${channels.size + 1}" }, resolved, group, logo, listName,
+                                mediaType = details["media-type"] ?: details["tvg-type"] ?: details["type"].orEmpty(),
+                                seriesTitle = details["series-title"] ?: details["show-title"].orEmpty(),
+                                season = (details["season"] ?: details["season-number"])?.toIntOrNull(),
+                                episode = (details["episode"] ?: details["episode-number"])?.toIntOrNull(),
+                                description = details["plot"] ?: details["description"].orEmpty(),
+                                sourceUrl = sourceUrl, seriesId = details["series-id"].orEmpty(),
+                                streamId = details["stream-id"].orEmpty(),
+                                epgId = details["tvg-id"].orEmpty(), epgUrl = epgUrl)
+                        }
+                        title = ""; group = "غير مصنف"; logo = ""; details = emptyMap()
+                    }
+                }
+                val now = System.nanoTime()
+                if (channels.size > published && (published == 0 && channels.size >= 30 ||
+                        channels.size - published >= 1000 && now - lastPublish >= 1_000_000_000L)) {
+                    onPartial(channels.toList()); published = channels.size; lastPublish = now
                 }
             }
-            if (channels.size >= MAX_CHANNELS_PER_PLAYLIST) break
+        } catch (ex: Exception) {
+            if (ex is kotlinx.coroutines.CancellationException) throw ex
+            // Include rows parsed since the last throttled update before surfacing a failure.
+            if (channels.isNotEmpty()) onPartial(channels.toList())
+            throw ex
         }
         return channels
     }
 }
+
+
 
 
 

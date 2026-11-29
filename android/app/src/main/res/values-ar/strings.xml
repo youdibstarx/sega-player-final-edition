@@ -103,6 +103,8 @@
     <string name="theme_classic">الأسود والأحمر</string>
     <string name="theme_ocean">الأزرق البحري</string>
     <string name="theme_emerald">الأخضر الزمردي</string>
+    <string name="theme_sunset">برتقالي الغروب</string>
+    <string name="theme_managed">تم تحديد المظهر من طرف المدير.</string>
     <string name="theme_hint">اختر مظهر التطبيق. يطبق فوراً ويحفظ على هذا الجهاز.</string>
     <string name="preferences_group">المظهر واللغة</string>
     <string name="channel_order">ترتيب القنوات</string>
@@ -112,6 +114,7 @@
     <string name="order_manual">يدوي · اختر باقة</string>
     <string name="order_edit">تعديل ترتيب القنوات</string>
     <string name="order_save">حفظ الترتيب</string>
+    <string name="bouquet_order">ترتيب الباقات</string>
     <string name="update_group">تحديث التطبيق</string>
     <string name="update_check">البحث عن تحديث</string>
     <string name="update_checking">جارٍ البحث عن تحديث…</string>
@@ -121,5 +124,56 @@
     <string name="update_failed">تعذّر التحقق من التحديث أو تثبيته. أعد المحاولة.</string>
     <string name="update_downloading">جارٍ تنزيل ملف التطبيق والتحقق منه…</string>
     <string name="update_permission">اسمح بالتثبيت من هذا التطبيق ثم ارجع واضغط على تحديث.</string>
+
+    <string name="subscriptions_title">اشتراكاتي</string>
+    <string name="playlist_choose_action">اختر إجراءً لهذه اللائحة.</string>
+    <string name="playlist_connect">الاتصال بهذه اللائحة</string>
+    <string name="playlist_delete">حذفها من التطبيق</string>
+    <string name="playlist_delete_title">حذف اللائحة؟</string>
+    <string name="playlist_delete_message">ستُخفى اللائحة من هذا الجهاز فقط، وستبقى معيّنة في لوحة التحكم.</string>
+    <string name="playlist_active">متصلة</string>
+    <string name="connection_settings">إعدادات الاتصال</string>
+    <string name="dns_hint">DNS خاص بهذا التطبيق. أعد فتح المشاهدة بعد التغيير. عند تشغيل VPN تُستخدم إعدادات DNS الخاصة به.</string>
+    <string name="dns_automatic">تلقائي · DNS الجهاز</string>
+    <string name="vpn_hint">استورد ملف WireGuard بصيغة .conf الخاص بك. الاتصال يخص هذا التطبيق فقط حسب مسارات الملف. تشغيله يستبدل أي VPN نشط آخر. لا توجد إعادة اتصال تلقائية أو خاصية منع الاتصال خارج VPN.</string>
+    <string name="vpn_connected">نفق VPN مفعّل</string>
+    <string name="vpn_disconnected">VPN غير متصل</string>
+    <string name="vpn_profile_saved">الملف محفوظ بشكل مشفّر على هذا الجهاز</string>
+    <string name="vpn_import">استيراد ملف WireGuard .conf</string>
+    <string name="vpn_connect">تشغيل VPN</string>
+    <string name="vpn_disconnect">قطع اتصال VPN</string>
+    <string name="vpn_remove">حذف الملف المحفوظ</string>
+    <string name="vpn_error">تعذر إكمال العملية. تحقق من ملف WireGuard وموافقة Android على تشغيل VPN.</string>
+    <string name="weather_choose">اختيار مدينة الطقس</string>
+    <string name="weather_unavailable">الطقس غير متوفر</string>
+    <string name="weather_loading">تحميل الطقس…</string>
+    <string name="weather_attribution">توقعات: MET Norway · CC BY 4.0</string>
+    <string name="weather_privacy">اختر مدينة لإرسال إحداثياتها إلى MET Norway لجلب توقعات الطقس. لا نستخدم GPS.</string>
+    <string name="weather_custom">مدينة أخرى بالإحداثيات</string>
+    <string name="weather_city">اسم المدينة</string>
+    <string name="weather_lat">خط العرض مثل 33.59</string>
+    <string name="weather_lon">خط الطول مثل -7.62</string>
+    <string name="weather_disable">إخفاء الطقس</string>
+    <string name="app_activation_expiry">انتهاء تفعيل التطبيق</string>
+    <string name="provider_expiry">انتهاء اشتراك M3U</string>
+    <string name="subscription_loading">التحقق من الانتهاء…</string>
+    <string name="subscription_unknown">تاريخ الانتهاء غير متوفر</string>
+    <string name="subscription_expired">منتهي الصلاحية</string>
+    <string name="subscription_unlimited">غير محدود</string>
+    <string name="subscription_days">متبقي %1$d يوم</string>
+    <string name="connection_and_updates">الاتصال والتحديثات</string>
+    <string name="refresh_posters">تحديث صور الأفلام والمسلسلات</string>
+    <string name="recovery_title">استرجاع الاتصال بالخادم</string>
+    <string name="recovery_explanation">الإنترنت متاح، لكن تعذر الاتصال باللوحة. أدخل عنوان الخادم الرسمي الجديد من الإدارة.</string>
+    <string name="recovery_url">رابط الخادم الجديد</string>
+    <string name="recovery_connect">التحقق والاتصال</string>
+    <string name="recovery_retry">إعادة محاولة الروابط المعروفة</string>
+    <string name="recovery_invalid">أدخل نطاق HTTPS صالحاً.</string>
+    <string name="recovery_offline">لا يوجد اتصال مؤكد بالإنترنت. تحقق من الشبكة.</string>
+    <string name="recovery_key_missing">هذه النسخة لا تحتوي على مفتاح التحقق من الاسترجاع. تواصل مع الإدارة.</string>
+    <string name="recovery_unreachable">تعذر الوصول إلى خدمة الاسترجاع. تحقق من الرابط وحاول مجدداً.</string>
+    <string name="recovery_untrusted">لم يقدم الخادم إعدادات حديثة وموثوقة.</string>
+    <string name="recovery_storage">تعذر حفظ الإعدادات الموثوقة.</string>
 </resources>
+
 

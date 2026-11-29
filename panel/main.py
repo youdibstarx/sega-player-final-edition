@@ -11,12 +11,15 @@ from pathlib import Path
 from typing import Optional, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
-from fastapi.responses import FileResponse, JSONResponse
+from admin_auth import localized_asset
+from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.concurrency import run_in_threadpool
 from security import RateLimiter
 from proof import DeviceProofs
 from reseller import install as install_reseller
+from admin_auth import install as install_admin_auth
+from endpoint_management import install as install_endpoint_management
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field, field_validator
 
@@ -24,7 +27,7 @@ BASE = Path(__file__).resolve().parent
 DB_FILE = Path(os.getenv("DATABASE_PATH", str(BASE / "data" / "segaiptv.db")))
 DB_FILE.parent.mkdir(parents=True, exist_ok=True)
 APP = FastAPI(title="SEGA IPTV Player Control Panel", docs_url=None, redoc_url=None, openapi_url=None)
-security = HTTPBasic()
+security = HTTPBasic(auto_error=False)
 
 limiter = RateLimiter(os.getenv("SECURITY_DATABASE_PATH", str(DB_FILE.with_name("security-limits.db"))))
 
@@ -129,6 +132,11 @@ def initialize():
             created_at TEXT NOT NULL,
             last_seen TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS device_themes (
+            device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+            appearance TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS trial_claims (token TEXT PRIMARY KEY, device_id TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS playlists (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
@@ -146,7 +154,8 @@ def initialize():
             app_name TEXT NOT NULL,
             accent_color TEXT NOT NULL,
             background_url TEXT NOT NULL,
-            logo_url TEXT NOT NULL
+            logo_url TEXT NOT NULL,
+            theme_id TEXT NOT NULL DEFAULT 'device'
         );
         CREATE TABLE IF NOT EXISTS subscriptions (
             device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
@@ -162,9 +171,13 @@ def initialize():
         );
         CREATE INDEX IF NOT EXISTS devices_mac_lookup ON devices(mac_alias);
         INSERT OR IGNORE INTO subscriptions(device_id) SELECT id FROM devices;
-        INSERT OR IGNORE INTO settings VALUES
-            (1, 'SEGA IPTV Player', '#E5474C', '', '');
         """)
+
+        settings_columns = {r["name"] for r in db.execute("PRAGMA table_info(settings)")}
+        if "theme_id" not in settings_columns:
+            db.execute("ALTER TABLE settings ADD COLUMN theme_id TEXT NOT NULL DEFAULT 'device'")
+        db.execute("""INSERT OR IGNORE INTO settings(id,app_name,accent_color,background_url,logo_url,theme_id)
+                      VALUES (1, 'SEGA IPTV Player', '#E5474C', '', '', 'device')""")
 
         # Upgrade legacy single-playlist storage in place without losing entries.
         columns = {r["name"] for r in db.execute("PRAGMA table_info(personal_playlists)")}
@@ -230,17 +243,11 @@ def initialize():
 initialize()
 
 
-def admin_only(request: Request, credentials: HTTPBasicCredentials = Depends(security)):
-    limiter.check("admin-login", request.client.host if request.client else "unknown", 30)
-    admin = os.getenv("ADMIN_USERNAME", "")
-    password = os.getenv("ADMIN_PASSWORD", "")
-    # Explicit env var required; never ship a default password.
-    if not admin or not password or not (
-        hmac.compare_digest(credentials.username.encode(), admin.encode())
-        and hmac.compare_digest(credentials.password.encode(), password.encode())
-    ):
-        raise HTTPException(status_code=401, detail="Invalid admin credentials", headers={"WWW-Authenticate": "Basic"})
-    return True
+authorize_admin = install_admin_auth(APP, database, limiter, BASE)
+
+
+def admin_only(request: Request, credentials: Optional[HTTPBasicCredentials] = Depends(security)):
+    return authorize_admin(request, credentials)
 
 
 def key_digest(key: str) -> str:
@@ -255,6 +262,7 @@ class DeviceRegistration(BaseModel):
     device_id: str = Field(min_length=30, max_length=80, pattern=r"^[A-Za-z0-9-]+$")
     mac_alias: str = Field(pattern=r"^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")
     device_key: str = Field(min_length=6, max_length=128)
+    trial_token: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
     @field_validator("device_key")
     @classmethod
@@ -301,6 +309,7 @@ class ThemeInput(BaseModel):
     accent_color: str = Field(pattern=r"^#[a-fA-F0-9]{6}$")
     background_url: str = Field(default="", max_length=3000)
     logo_url: str = Field(default="", max_length=3000)
+    theme_id: str = Field(default="device", pattern=r"^(device|classic|ocean|emerald|sunset)$")
 
     @field_validator("background_url", "logo_url")
     @classmethod
@@ -370,12 +379,24 @@ async def register(device: DeviceRegistration, request: Request):
     await check_proof(device.device_id, request)
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
-        entitlement = db.execute("SELECT trial_used FROM subscriptions WHERE device_id=?", (device.device_id,)).fetchone()
+        entitlement = db.execute("SELECT trial_used,plan FROM subscriptions WHERE device_id=?", (device.device_id,)).fetchone()
+        if entitlement and entitlement["trial_used"] and entitlement["plan"] != "pending" and device.trial_token:
+            db.execute("INSERT OR IGNORE INTO trial_claims(token,device_id) VALUES(?,?)",
+                       (device.trial_token, device.device_id))
         if entitlement and not entitlement["trial_used"]:
-            today = datetime.now(timezone.utc).date()
-            expiry = add_months(today, 1) - timedelta(days=1)
-            db.execute("UPDATE devices SET active=1,expires_at=? WHERE id=?", (expiry.isoformat(), device.device_id))
-            db.execute("UPDATE subscriptions SET trial_used=1,trial_started_at=?,plan='trial' WHERE device_id=?", (now_iso(), device.device_id))
+            claimed = False
+            if device.trial_token:
+                claim = db.execute("INSERT OR IGNORE INTO trial_claims(token,device_id) VALUES(?,?)",
+                                   (device.trial_token, device.device_id))
+                claimed = claim.rowcount == 1
+            if not claimed:
+                db.execute("UPDATE subscriptions SET trial_used=?,plan='pending' WHERE device_id=?",
+                           (int(bool(device.trial_token)), device.device_id))
+            else:
+                today = datetime.now(timezone.utc).date()
+                expiry = add_months(today, 1) - timedelta(days=1)
+                db.execute("UPDATE devices SET active=1,expires_at=? WHERE id=?", (expiry.isoformat(), device.device_id))
+                db.execute("UPDATE subscriptions SET trial_used=1,trial_started_at=?,plan='trial' WHERE device_id=?", (now_iso(), device.device_id))
         row = db.execute("SELECT active,expires_at FROM devices WHERE id=?", (device.device_id,)).fetchone()
     return {"registered": True, "activation_required": not enabled_device(row)}
 
@@ -387,6 +408,9 @@ async def device_config(device_id: str, request: Request):
     enabled = enabled_device(device)
     with database() as db:
         settings = dict(db.execute("SELECT * FROM settings WHERE id=1").fetchone())
+        override = db.execute("SELECT appearance FROM device_themes WHERE device_id=?", (device_id,)).fetchone()
+        if override:
+            settings = ThemeInput.model_validate_json(override["appearance"]).model_dump()
         if enabled:
             playlist_rows = db.execute("""
                 SELECT DISTINCT p.id,p.name,p.url FROM playlists p
@@ -399,20 +423,16 @@ async def device_config(device_id: str, request: Request):
         "active": enabled, "expires_at": device["expires_at"],
         "app_name": settings["app_name"], "accent_color": settings["accent_color"],
         "background_url": settings["background_url"], "logo_url": settings["logo_url"],
+        "theme_id": settings["theme_id"],
         "playlists": [dict(r) for r in playlist_rows] + (personal_for_config(device_id) if enabled else [])
     }
 
 
-@APP.get("/admin")
-def admin_page(_: bool = Depends(admin_only)):
-    return FileResponse(BASE / "static" / "admin.html")
-
-
 @APP.get("/admin/assets/{file_name}")
-def admin_asset(file_name: str, _: bool = Depends(admin_only)):
+def admin_asset(request: Request, file_name: str, _: bool = Depends(admin_only)):
     if file_name not in {"app.css", "app.js", "offers-admin.js", "resellers-admin.js"}:
         raise HTTPException(404)
-    return FileResponse(BASE / "static" / file_name)
+    return localized_asset(request, BASE / "static" / file_name)
 
 
 @APP.get("/admin/api/state")
@@ -426,7 +446,9 @@ def admin_state(_: bool = Depends(admin_only)):
             "SELECT id,name,url,is_global,created_at FROM playlists ORDER BY id DESC").fetchall()]
         assignments = [dict(row) for row in db.execute("SELECT device_id,playlist_id FROM device_playlists")]
         settings = dict(db.execute("SELECT * FROM settings WHERE id=1").fetchone())
-    return {"devices": devices, "playlists": playlists, "assignments": assignments, "settings": settings}
+        themes = {row["device_id"]: ThemeInput.model_validate_json(row["appearance"]).model_dump()
+                  for row in db.execute("SELECT device_id, appearance FROM device_themes")}
+    return {"device_themes": themes, "devices": devices, "playlists": playlists, "assignments": assignments, "settings": settings}
 
 
 @APP.put("/admin/api/devices/{device_id}")
@@ -487,12 +509,31 @@ def set_assignments(device_id: str, payload: AssignmentInput, _: bool = Depends(
     return {"saved": True}
 
 
+@APP.put("/admin/api/devices/{device_id}/theme")
+def set_device_theme(device_id: str, payload: ThemeInput, _: bool = Depends(admin_only)):
+    with database() as db:
+        cursor = db.execute("""INSERT INTO device_themes(device_id, appearance)
+            SELECT id, ? FROM devices WHERE id=?
+            ON CONFLICT(device_id) DO UPDATE SET appearance=excluded.appearance""",
+            (payload.model_dump_json(), device_id))
+        if not cursor.rowcount:
+            raise HTTPException(404, "Device not found")
+    return {"saved": True}
+
+
+@APP.delete("/admin/api/devices/{device_id}/theme")
+def clear_device_theme(device_id: str, _: bool = Depends(admin_only)):
+    with database() as db:
+        db.execute("DELETE FROM device_themes WHERE device_id=?", (device_id,))
+    return {"saved": True}
+
+
 @APP.put("/admin/api/settings")
 def set_theme(payload: ThemeInput, _: bool = Depends(admin_only)):
     with database() as db:
-        db.execute("""UPDATE settings SET app_name=?,accent_color=?,background_url=?,logo_url=?
+        db.execute("""UPDATE settings SET app_name=?,accent_color=?,background_url=?,logo_url=?,theme_id=?
                       WHERE id=1""", (payload.app_name.strip(), payload.accent_color,
-                                     payload.background_url.strip(), payload.logo_url.strip()))
+                                     payload.background_url.strip(), payload.logo_url.strip(), payload.theme_id))
     return {"saved": True}
 
 
@@ -535,27 +576,27 @@ class PersonalPlaylistInput(PlaylistInput):
 
 
 @APP.get("/")
-def home_page():
-    return FileResponse(BASE / "static" / "site.html")
+def home_page(request: Request):
+    return localized_asset(request, BASE / "static" / "site.html")
 
 
 @APP.get("/site/assets/{file_name}")
-def site_asset(file_name: str):
+def site_asset(request: Request, file_name: str):
     if file_name not in {"site.css", "theme.js", "offers.js"}:
         raise HTTPException(404)
-    return FileResponse(BASE / "static" / file_name)
+    return localized_asset(request, BASE / "static" / file_name)
 
 
 @APP.get("/portal")
-def portal_page():
-    return FileResponse(BASE / "static" / "portal.html")
+def portal_page(request: Request):
+    return localized_asset(request, BASE / "static" / "portal.html")
 
 
 @APP.get("/portal/assets/{file_name}")
-def portal_asset(file_name: str):
+def portal_asset(request: Request, file_name: str):
     if file_name not in {"portal.js", "portal.css"}:
         raise HTTPException(404)
-    return FileResponse(BASE / "static" / file_name)
+    return localized_asset(request, BASE / "static" / file_name)
 
 
 class PersonalPlaylistCreate(BaseModel):
@@ -625,6 +666,7 @@ def portal_account(device=Depends(portal_device)):
 @APP.put("/portal/api/playlist")
 def portal_save(payload: PersonalPlaylistInput, device=Depends(portal_device)):
     with database() as db:
+        db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT id,pin_hash FROM personal_playlists WHERE device_id=? ORDER BY id LIMIT 1",
                          (device["id"],)).fetchone()
         if row:
@@ -641,6 +683,7 @@ def portal_save(payload: PersonalPlaylistInput, device=Depends(portal_device)):
 @APP.delete("/portal/api/playlist")
 def portal_delete(device=Depends(portal_device)):
     with database() as db:
+        db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT id,pin_hash FROM personal_playlists WHERE device_id=? ORDER BY id LIMIT 1",
                          (device["id"],)).fetchone()
         if row:
@@ -654,6 +697,7 @@ def portal_delete(device=Depends(portal_device)):
 def portal_add(payload: PersonalPlaylistCreate, device=Depends(portal_device)):
     digest, salt = pin_fields(payload.pin)
     with database() as db:
+        db.execute("BEGIN IMMEDIATE")
         count = db.execute("SELECT COUNT(*) FROM personal_playlists WHERE device_id=?",
                            (device["id"],)).fetchone()[0]
         if count >= 25:
@@ -669,6 +713,7 @@ def portal_update(playlist_id: int, payload: PersonalPlaylistUpdate, device=Depe
     if payload.remove_pin and payload.pin:
         raise HTTPException(422, "Cannot set and remove PIN together")
     with database() as db:
+        db.execute("BEGIN IMMEDIATE")
         row = require_playlist(db, device["id"], playlist_id)
         check_existing_pin(row, payload.current_pin)
         digest, salt = (None, None) if payload.remove_pin else (
@@ -682,6 +727,7 @@ def portal_update(playlist_id: int, payload: PersonalPlaylistUpdate, device=Depe
 def portal_remove(playlist_id: int, payload: Optional[PinCheck] = None,
                   device=Depends(portal_device)):
     with database() as db:
+        db.execute("BEGIN IMMEDIATE")
         row = require_playlist(db, device["id"], playlist_id)
         check_existing_pin(row, payload.pin if payload else None)
         db.execute("DELETE FROM personal_playlists WHERE id=?", (playlist_id,))
@@ -738,9 +784,17 @@ def admin_remove_offer(offer_id: int, _: bool = Depends(admin_only)):
 def health():
     return {"status": "ok"}
 
+
+@APP.get("/api/v1/time")
+def server_time():
+    # Signed Android requests use this public clock to tolerate an incorrect
+    # TV-box wall clock. No device credentials or database writes are needed.
+    utc = datetime.now(timezone.utc).replace(microsecond=0)
+    unix = int(utc.timestamp())
+    return {"unix_seconds": unix, "unix": unix, "timestamp": unix,
+            "server_time": unix, "server_time_ms": unix * 1000, "utc": utc.isoformat()}
+
+install_endpoint_management(APP, database, admin_only)
 install_reseller(APP, database, admin_only, limiter, BASE, add_months, now_iso)
 
 app = APP
-
-
-
