@@ -6,11 +6,34 @@ import re
 import secrets
 import time
 
+import json
+from functools import lru_cache
+from pathlib import Path
+
 from fastapi import HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from security import check_login_attempt
+
+CATALOG = json.loads((Path(__file__).parent / "static/en.json").read_text(encoding="utf8"))
+PHRASES = re.compile("|".join(re.escape(key) for key in sorted(CATALOG, key=len, reverse=True)))
+
+@lru_cache(maxsize=32)
+def english_asset(path):
+    source = path.read_text(encoding="utf8")
+    source = PHRASES.sub(lambda match: CATALOG[match.group()], source)
+    return (source.replace('lang="ar" dir="rtl"', 'lang="en" dir="ltr"')
+            .replace('data-language>English', 'data-language>العربية')
+            .replace("'ar-MA'", "'en-GB'").replace('،', ',').replace('ـ', ''))
+
+def localized_asset(request, path):
+    headers = {"Vary": "Cookie", "Cache-Control": "private, no-store"}
+    if (request.cookies.get("sega_lang") == "en" and path.suffix in {".html", ".js"}
+            and not path.name.startswith("portal")):
+        media = "text/html" if path.suffix == ".html" else "application/javascript"
+        return Response(english_asset(path), media_type=media, headers=headers)
+    return FileResponse(path, headers=headers)
 
 COOKIE = "sega_admin_session"
 SESSION_SECONDS = 12 * 60 * 60
@@ -70,11 +93,11 @@ def install(app, database, limiter, base):
     def login_page(request: Request):
         if current_session(request):
             return RedirectResponse("/admin", status_code=303)
-        return FileResponse(base / "static" / "admin-login.html")
+        return localized_asset(request, base / "static" / "admin-login.html")
 
     @app.get("/admin/login.js")
-    def login_script():
-        return FileResponse(base / "static" / "admin-login.js")
+    def login_script(request: Request):
+        return localized_asset(request, base / "static" / "admin-login.js")
 
     @app.post("/admin/api/login")
     def login(payload: Login, request: Request):
@@ -111,6 +134,6 @@ def install(app, database, limiter, base):
     def admin_page(request: Request):
         if not current_session(request):
             return RedirectResponse("/admin/login", status_code=303)
-        return FileResponse(base / "static" / "admin.html")
+        return localized_asset(request, base / "static" / "admin.html")
 
     return authorize

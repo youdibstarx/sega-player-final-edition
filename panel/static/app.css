@@ -68,3 +68,12 @@
   .main { padding-inline: 24px; }
   .table-wrap :is(td, th) { padding-inline: 9px; }
 }
+
+.lang-switch{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:.5rem .9rem}
+.nav,th,td{text-align:start}
+#tab-overview .stat-card{border-inline-start:4px solid var(--accent)}
+#tab-overview .two-column{align-items:start}
+#reseller-form.account-editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));align-items:end;gap:1rem;background:var(--panel-2);padding:1rem;border-radius:12px}
+.account-editor h3{grid-column:1/-1;margin:0}
+.dealer-row{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;padding:.85rem 0;border-block-start:1px solid var(--line)}
+.dealer-row strong{flex:1 1 10rem;overflow-wrap:anywhere}
