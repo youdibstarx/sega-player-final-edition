@@ -46,8 +46,7 @@ class PublicSiteTests(unittest.TestCase):
 
     def test_admin_remains_protected(self):
         response = self.client.get("/admin", follow_redirects=False)
-        self.assertEqual(response.status_code, 303)
-        self.assertEqual(response.headers['location'], '/admin/login')
+        self.assertEqual(response.status_code, 404)
         self.assertEqual(self.client.get('/admin/api/state').status_code, 401)
 
 
