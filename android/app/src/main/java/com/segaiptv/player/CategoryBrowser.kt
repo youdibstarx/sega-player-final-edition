@@ -1,5 +1,7 @@
 package com.segaiptv.player
 
+import org.json.JSONArray
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
