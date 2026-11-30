@@ -252,7 +252,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
         } catch (ex: Exception) {
             if (ex is CancellationException) throw ex
             val lastVerified = verifiedAt
-            recoveryRequired = BackendEndpoints.canOfferRecovery(lastVerified == null,
+            recoveryRequired = BackendEndpoints.canOfferRecovery(
                 BackendEndpoints.hasValidatedInternet(context), ex)
             val graceExpired = lastVerified == null ||
                 AccessGrace.remaining(lastVerified, android.os.SystemClock.elapsedRealtime()) == 0L

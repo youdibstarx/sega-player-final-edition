@@ -71,8 +71,8 @@ internal object BackendEndpoints {
             capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }.getOrDefault(false)
 
-    internal fun canOfferRecovery(neverVerified: Boolean, online: Boolean, failure: Exception): Boolean =
-        neverVerified && online && retryable(failure)
+    internal fun canOfferRecovery(online: Boolean, failure: Exception): Boolean =
+        online && retryable(failure)
 
     internal fun acceptsManualHost(host: String, revision: Long, urls: List<String>,
         savedRevision: Long, savedUrls: List<String>): Boolean =
