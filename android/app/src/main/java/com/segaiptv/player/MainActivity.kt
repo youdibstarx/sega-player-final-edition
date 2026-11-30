@@ -333,6 +333,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
                     }, onRetry = { if (!recoveryBusy) refreshToken++ })
                 } else if (!config.active) {
                     DeviceActivationScreen(identity, message, onRefresh = { refreshToken++ },
+                        onChangePanel = { recoveryResult = null; recoveryRequired = true },
                         copyMac = { clipboard.setText(AnnotatedString(identity.virtualMac)) },
                         copyKey = { clipboard.setText(AnnotatedString(identity.key)) })
                 } else {

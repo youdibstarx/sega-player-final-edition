@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 /** Landscape activation/offline screen; all identifiers and actions stay on one page. */
 @Composable
 internal fun DeviceActivationScreen(identity: DeviceIdentity, error: String,
-    onRefresh: () -> Unit, copyMac: () -> Unit, copyKey: () -> Unit) {
+    onRefresh: () -> Unit, onChangePanel: () -> Unit, copyMac: () -> Unit, copyKey: () -> Unit) {
     val focus = remember { FocusRequester() }
     val bitmap = remember(identity.virtualMac, identity.key) {
         val matrix = deviceQrMatrix(identity.virtualMac, identity.key)
@@ -59,6 +59,7 @@ internal fun DeviceActivationScreen(identity: DeviceIdentity, error: String,
             if (error.isNotBlank()) Text(statusText(error), color = Color(0xFFFFC5AD), fontSize = 11.sp, maxLines = 2)
             TvAction("↻ " + tr(R.string.check_activation),
                 Modifier.fillMaxWidth().focusRequester(focus), onClick = onRefresh)
+            TvAction(tr(R.string.change_panel_url), Modifier.fillMaxWidth(), onClick = onChangePanel)
             Text(tr(R.string.virtual_mac_note), color = Color.LightGray, fontSize = 10.sp)
         }
     }

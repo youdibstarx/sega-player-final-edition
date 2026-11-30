@@ -163,7 +163,8 @@
     <string name="connection_and_updates">Conexión y actualizaciones</string>
     <string name="refresh_posters">Actualizar carteles</string>
     <string name="recovery_title">Recuperar la conexión al servidor</string>
-    <string name="recovery_explanation">Hay conexión a Internet, pero el panel no responde. Introduzca la nueva dirección oficial facilitada por el administrador.</string>
+    <string name="change_panel_url">Cambiar dirección del panel</string>
+    <string name="recovery_explanation">Introduzca la dirección oficial del servidor facilitada por el administrador.</string>
     <string name="recovery_url">Nueva dirección del servidor</string>
     <string name="recovery_connect">Verificar y conectar</string>
     <string name="recovery_retry">Reintentar servidores conocidos</string>

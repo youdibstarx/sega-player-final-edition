@@ -163,7 +163,8 @@
     <string name="connection_and_updates">Connection and updates</string>
     <string name="refresh_posters">Refresh posters</string>
     <string name="recovery_title">Recover server connection</string>
-    <string name="recovery_explanation">Internet is available, but the panel cannot be reached. Enter a new official server address from your administrator.</string>
+    <string name="change_panel_url">Change panel URL</string>
+    <string name="recovery_explanation">Enter the official server address provided by your administrator.</string>
     <string name="recovery_url">New server address</string>
     <string name="recovery_connect">Verify and connect</string>
     <string name="recovery_retry">Retry known servers</string>

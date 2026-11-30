@@ -163,7 +163,8 @@
     <string name="connection_and_updates">Connexion et mises à jour</string>
     <string name="refresh_posters">Actualiser les affiches</string>
     <string name="recovery_title">Rétablir la connexion au serveur</string>
-    <string name="recovery_explanation">Internet est disponible, mais le panneau est inaccessible. Saisissez la nouvelle adresse officielle fournie par votre administrateur.</string>
+    <string name="change_panel_url">Changer l’adresse du panneau</string>
+    <string name="recovery_explanation">Saisissez l’adresse officielle du serveur fournie par votre administrateur.</string>
     <string name="recovery_url">Nouvelle adresse du serveur</string>
     <string name="recovery_connect">Vérifier et connecter</string>
     <string name="recovery_retry">Réessayer les serveurs connus</string>
