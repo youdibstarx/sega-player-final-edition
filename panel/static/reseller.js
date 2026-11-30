@@ -94,3 +94,28 @@ $('#logout').addEventListener('click', async () => {
     button.disabled = false;
   }
 });
+
+$('#check-mac-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const input = $('#check-mac');
+  const button = $('#check-mac-button');
+  const result = $('#check-mac-result');
+  button.disabled = true;
+  result.textContent = 'جارٍ فحص MAC...';
+  try {
+    const data = await api('check-mac', 'POST', {mac: input.value.trim().toUpperCase()});
+    if (!data.active) {
+      result.textContent = data.mac + ': غير مفعّل.';
+    } else if (data.valid && !data.expires_at) {
+      result.textContent = data.mac + ': الرخصة سارية بدون تاريخ انتهاء.';
+    } else if (data.valid) {
+      result.textContent = data.mac + ': الرخصة سارية حتى ' + data.expires_at + '.';
+    } else {
+      result.textContent = data.mac + ': انتهت الصلاحية بتاريخ ' + (data.expires_at || 'غير محدد') + '.';
+    }
+  } catch (error) {
+    result.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
