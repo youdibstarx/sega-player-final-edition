@@ -52,6 +52,14 @@ provided through the server environment, never committed. The staging project us
 its own named volume and loopback port **18000**, separate from the original panel's
 port 8000. It creates an empty test database. No automatic deployment is configured.
 
+For signed server-link discovery, also provide `SEGA_ENDPOINT_SIGNING_PRIVATE_KEY`
+to Docker Compose as PKCS#8 DER encoded in Base64. The compose file forwards this
+variable to the panel container. Keep it only in the host environment or a protected
+`.env` file excluded from Git. If it is absent or invalid, the admin screen reports
+that signing is disabled and `/api/v1/endpoints` returns 503; publishing new links
+is blocked. The matching public key must already be pinned in the APK build as
+`SEGA_ENDPOINT_PUBLIC_KEY`.
+
 Serve it behind an HTTPS reverse proxy with a valid certificate. Public HTTP should
 be rejected for API requests, not used to receive credentials before redirecting.
 The internal loopback connection is HTTP; TLS is terminated by the proxy. Set body
