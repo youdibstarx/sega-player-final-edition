@@ -18,7 +18,8 @@ async function api(path, method='GET', body) {
       'MAC not registered. Open SEGA PLAYER on this device first.': 'هاد MAC باقي ما تسجّلش فالنظام. فتح تطبيق SEGA PLAYER فالجهاز أولاً.',
       'Multiple devices registered with this MAC; contact admin.': 'كاين أكثر من جهاز بنفس MAC. تاصل بالمدير باش يصحح التسجيل.',
       'This MAC already has an active license.': 'هاد MAC عندو رخصة مفعّلة وسارية، ما غاديش يتخصم ليك الرصيد.',
-      'Insufficient reseller credits or disabled account.': 'الرصيد ما كافيش أو حساب الموزع موقوف.'
+      'Insufficient reseller credits or disabled account.': 'الرصيد ما كافيش أو حساب الموزع موقوف.',
+      'MAC not found in your reseller devices.': 'هاد MAC ما مرتبطش بحساب الموزع ديالك.'
     };
     throw Error(messages[detail] || ('تعذر تنفيذ العملية (خطأ ' + response.status + ')' + (detail ? ': ' + detail : '')));
   }
@@ -34,17 +35,38 @@ async function load() {
   for (const device of data.devices) {
     const row = document.createElement('tr');
     const status = device.active ? (device.plan === 'trial' ? 'تجربة' : 'مفعّل') : 'غير مفعّل';
-    for (const value of [device.label || device.id, device.mac_alias, status, device.expires_at || '—']) {
+    for (const value of [device.label || device.id, device.mac_alias, status, device.expires_at || '—', device.m3u_host || 'الهوست الأصلي']) {
       const cell = document.createElement('td');
       cell.textContent = value;
       row.append(cell);
     }
+    const actionCell = document.createElement('td');
+    const changeHost = document.createElement('button');
+    changeHost.type = 'button';
+    changeHost.textContent = 'تغيير الهوست';
+    changeHost.addEventListener('click', async () => {
+      const host = prompt('دخل هوست M3U (مثال: http://example.com:8080). غادي يتبدل غير البروتوكول والدومين والمنفذ، والمسار وباقي بيانات الرابط غادي يبقاو. خلي الخانة فارغة للرجوع للهوست الأصلي.', device.m3u_host || '');
+      if (host === null) return;
+      if (!confirm('تأكيد تغيير هوست M3U لهذا الجهاز فقط: ' + device.mac_alias + '؟')) return;
+      changeHost.disabled = true;
+      try {
+        await api('m3u-host', 'PUT', {mac: device.mac_alias, host: host.trim()});
+        await load();
+        $('#status').textContent = 'تبدل هوست M3U غير للجهاز ' + device.mac_alias + '.';
+      } catch (error) {
+        $('#status').textContent = error.message;
+      } finally {
+        changeHost.disabled = false;
+      }
+    });
+    actionCell.append(changeHost);
+    row.append(actionCell);
     tbody.append(row);
   }
   if (!data.devices.length) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 4;
+    cell.colSpan = 6;
     cell.textContent = 'مازال ما فعّلتي حتى جهاز.';
     row.append(cell);
     tbody.append(row);
