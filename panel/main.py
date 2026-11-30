@@ -412,7 +412,9 @@ def apply_m3u_host(url: str, host: str | None) -> str:
         if (original.scheme not in {"http", "https"} or not original.netloc
                 or override.scheme not in {"http", "https"} or not override.netloc):
             return url
-        return urlunsplit((override.scheme, override.netloc, original.path, original.query, original.fragment))
+        userinfo = original.netloc.rsplit("@", 1)[0] + "@" if "@" in original.netloc else ""
+        return urlunsplit((override.scheme, userinfo + override.netloc,
+                           original.path, original.query, original.fragment))
     except ValueError:
         return url
 
