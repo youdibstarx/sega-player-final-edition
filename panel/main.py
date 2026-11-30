@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional, Literal
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from admin_auth import localized_asset
@@ -401,6 +402,21 @@ async def register(device: DeviceRegistration, request: Request):
     return {"registered": True, "activation_required": not enabled_device(row)}
 
 
+def apply_m3u_host(url: str, host: str | None) -> str:
+    """Replace only the scheme and authority, preserving each playlist path and query."""
+    if not host:
+        return url
+    try:
+        original = urlsplit(url)
+        override = urlsplit(host)
+        if (original.scheme not in {"http", "https"} or not original.netloc
+                or override.scheme not in {"http", "https"} or not override.netloc):
+            return url
+        return urlunsplit((override.scheme, override.netloc, original.path, original.query, original.fragment))
+    except ValueError:
+        return url
+
+
 @APP.get("/api/v1/config")
 async def device_config(device_id: str, request: Request):
     device = await run_in_threadpool(verify_device, device_id, request)
@@ -417,14 +433,19 @@ async def device_config(device_id: str, request: Request):
                 LEFT JOIN device_playlists dp ON dp.playlist_id=p.id
                 WHERE p.is_global=1 OR dp.device_id=? ORDER BY p.id DESC
             """, (device_id,)).fetchall()
+            host_row = db.execute("SELECT host FROM device_m3u_hosts WHERE device_id=?", (device_id,)).fetchone()
+            m3u_host = host_row["host"] if host_row else None
         else:
             playlist_rows = []
+            m3u_host = None
+    playlists = [dict(r) for r in playlist_rows] + (personal_for_config(device_id) if enabled else [])
+    if m3u_host:
+        playlists = [{**playlist, "url": apply_m3u_host(playlist["url"], m3u_host)} for playlist in playlists]
     return {
         "active": enabled, "expires_at": device["expires_at"],
         "app_name": settings["app_name"], "accent_color": settings["accent_color"],
         "background_url": settings["background_url"], "logo_url": settings["logo_url"],
-        "theme_id": settings["theme_id"],
-        "playlists": [dict(r) for r in playlist_rows] + (personal_for_config(device_id) if enabled else [])
+        "theme_id": settings["theme_id"], "playlists": playlists
     }
 
 
