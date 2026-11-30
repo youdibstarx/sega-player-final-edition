@@ -34,6 +34,18 @@
     <p class="hint">إذا ما تعرفش الجهاز، افتح تطبيق SEGA PLAYER فيه وخليه يسجّل فالنظام أولاً. الرخصة للمشغّل فقط ولا تشمل محتوى IPTV.</p>
   </section>
   <section>
+    <h2>فحص MAC وتاريخ الصلاحية</h2>
+    <p>تقدر تفحص غير الأجهزة المرتبطة بحساب الموزع ديالك.</p>
+    <form id="check-mac-form" class="activate-form">
+      <label for="check-mac">عنوان MAC
+        <input id="check-mac" name="mac" type="text" required maxlength="17" minlength="12" dir="ltr"
+               spellcheck="false" autocomplete="off" placeholder="AA:BB:CC:DD:EE:FF">
+      </label>
+      <button id="check-mac-button" type="submit">فحص الصلاحية</button>
+    </form>
+    <p id="check-mac-result" role="status" aria-live="polite"></p>
+  </section>
+  <section>
     <h2>الأجهزة التي فعلتها</h2>
     <div class="table"><table><thead><tr><th>الجهاز</th><th>MAC</th><th>الحالة</th><th>تاريخ الانتهاء</th></tr></thead><tbody id="devices"></tbody></table></div>
   </section>

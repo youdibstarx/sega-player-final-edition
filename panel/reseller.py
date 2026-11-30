@@ -220,6 +220,24 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
                 FROM reseller_ledger WHERE reseller_id=? ORDER BY id DESC LIMIT 100""",(account["id"],))]
         return {"username":account["username"],"credits":account["credits"],"devices":devices,"ledger":ledger}
 
+    @router.post("/reseller/api/check-mac")
+    def reseller_check_mac(data: Activation, account: dict = Depends(reseller)):
+        """Return license status only for MACs assigned to this reseller."""
+        with database() as db:
+            row = db.execute("""SELECT d.mac_alias,d.active,d.expires_at,
+                COALESCE(s.plan,'existing') AS plan
+                FROM devices d
+                JOIN reseller_devices rd ON rd.device_id=d.id
+                LEFT JOIN subscriptions s ON s.device_id=d.id
+                WHERE d.mac_alias=? COLLATE NOCASE AND rd.reseller_id=?""",
+                (data.mac, account["id"])).fetchone()
+        if not row:
+            raise HTTPException(404, "MAC not found in your reseller devices.")
+        today = datetime.now(timezone.utc).date().isoformat()
+        valid = bool(row["active"]) and (row["expires_at"] is None or row["expires_at"] >= today)
+        return {"mac": row["mac_alias"], "active": bool(row["active"]),
+                "valid": valid, "expires_at": row["expires_at"], "plan": row["plan"]}
+
     @router.post("/reseller/api/activate")
     def reseller_activate(data: Activation, account: dict = Depends(reseller)):
         """Activate a registered, unlicensed player by its MAC, without admin pre-assignment."""
