@@ -8,6 +8,7 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       DATABASE_PATH: /app/data/segaiptv.db
+      SEGA_ENDPOINT_SIGNING_PRIVATE_KEY: ${SEGA_ENDPOINT_SIGNING_PRIVATE_KEY:-}
     volumes:
       - segaiptv-data:/app/data
     restart: unless-stopped
