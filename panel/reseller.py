@@ -1,18 +1,48 @@
 """Isolated reseller license activation and credit ledger (no IPTV subscriptions)."""
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
 import sqlite3
 import time
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Request
 from admin_auth import localized_asset
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 
 from security import check_login_attempt
+
+def m3u_host_migrations():
+    """Read administrator-approved origin pairs. This never contacts either host."""
+    try:
+        pairs = json.loads(os.getenv("SEGA_M3U_HOST_MIGRATIONS") or "{}")
+    except ValueError:
+        return {}
+    if not isinstance(pairs, dict):
+        return {}
+
+    def valid_origin(value):
+        if not isinstance(value, str) or len(value) > 270 or re.search(r"[\s\\@?#]", value):
+            return False
+        try:
+            parsed = urlsplit(value)
+            port = parsed.port
+        except ValueError:
+            return False
+        return (parsed.scheme in {"http", "https"} and bool(parsed.hostname)
+                and not parsed.path and value == f"{parsed.scheme}://{parsed.netloc.lower()}"
+                and (port is None or port > 0))
+
+    return {
+        source: tuple(target for target in targets if valid_origin(target))
+        for source, targets in pairs.items()
+        if valid_origin(source) and isinstance(targets, list)
+    }
+
 
 def install(app, database, admin_only, limiter, base, add_months, now_iso):
     router = APIRouter()
@@ -22,6 +52,10 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
     # Session tokens are stored as hashes, not plaintext. Existing reseller
     # accounts and credit balances are preserved during this migration.
     with database() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS device_m3u_hosts (
+            device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+            host TEXT NOT NULL
+        )""")
         db.execute("""CREATE TABLE IF NOT EXISTS reseller_sessions (
             token_hash TEXT PRIMARY KEY,
             reseller_id INTEGER NOT NULL REFERENCES resellers(id) ON DELETE CASCADE,
@@ -85,6 +119,9 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
             if not re.fullmatch(r"[0-9A-F]{12}", raw):
                 raise ValueError("Invalid MAC address")
             return ":".join(raw[index:index + 2] for index in range(0, 12, 2))
+
+    class M3uHostInput(Activation):
+        host: str = Field(max_length=270)
 
     @router.get("/reseller/login")
     def reseller_login_page(request: Request):
@@ -212,13 +249,66 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
     def reseller_state(account: dict = Depends(reseller)):
         with database() as db:
             devices = [dict(r) for r in db.execute("""SELECT d.id,d.mac_alias,d.label,d.active,d.expires_at,
-                COALESCE(s.plan,'existing') AS plan
+                COALESCE(s.plan,'existing') AS plan, COALESCE(h.host,'') AS m3u_host
                 FROM devices d JOIN reseller_devices rd ON rd.device_id=d.id
                 LEFT JOIN subscriptions s ON s.device_id=d.id
-                WHERE rd.reseller_id=? ORDER BY d.last_seen DESC""",(account["id"],))]
+                LEFT JOIN device_m3u_hosts h ON h.device_id=d.id
+                WHERE rd.reseller_id=? AND EXISTS (SELECT 1 FROM reseller_ledger l
+                    WHERE l.device_id=d.id AND l.reseller_id=rd.reseller_id AND l.delta<0
+                    AND l.reason LIKE '12-month license: %') ORDER BY d.last_seen DESC""",(account["id"],))]
             ledger = [dict(r) for r in db.execute("""SELECT id,delta,reason,created_at
                 FROM reseller_ledger WHERE reseller_id=? ORDER BY id DESC LIMIT 100""",(account["id"],))]
-        return {"username":account["username"],"credits":account["credits"],"devices":devices,"ledger":ledger}
+        return {"username":account["username"],"credits":account["credits"],"devices":devices,"ledger":ledger,
+                "m3u_hosts": sorted({target for targets in m3u_host_migrations().values() for target in targets})}
+
+    @router.put("/reseller/api/m3u-host")
+    def reseller_set_m3u_host(data: M3uHostInput, account: dict = Depends(reseller)):
+        """Set or clear the M3U origin for one device owned by this reseller."""
+        with database() as db:
+            db.execute("BEGIN IMMEDIATE")
+            device = db.execute("""SELECT d.id FROM devices d
+                JOIN reseller_devices rd ON rd.device_id=d.id
+                WHERE d.mac_alias=? COLLATE NOCASE AND rd.reseller_id=? AND EXISTS (SELECT 1 FROM reseller_ledger l
+                    WHERE l.device_id=d.id AND l.reseller_id=rd.reseller_id AND l.delta<0
+                    AND l.reason LIKE '12-month license: %')""",
+                (data.mac, account["id"])).fetchall()
+            if not device:
+                raise HTTPException(404, "MAC not found in your reseller devices.")
+            if len(device) != 1:
+                raise HTTPException(409, "Multiple devices registered with this MAC; contact admin.")
+            device = device[0]
+            if data.host and not any(data.host in targets for targets in m3u_host_migrations().values()):
+                raise HTTPException(422, "Select an approved M3U host.")
+            if data.host:
+                db.execute("""INSERT INTO device_m3u_hosts(device_id,host) VALUES(?,?)
+                    ON CONFLICT(device_id) DO UPDATE SET host=excluded.host""",
+                    (device["id"], data.host))
+            else:
+                db.execute("DELETE FROM device_m3u_hosts WHERE device_id=?", (device["id"],))
+        return {"saved": True, "host": data.host}
+
+    @router.post("/reseller/api/check-mac")
+    def reseller_check_mac(data: Activation, account: dict = Depends(reseller)):
+        """Return license status only for MACs assigned to this reseller."""
+        with database() as db:
+            row = db.execute("""SELECT d.mac_alias,d.active,d.expires_at,
+                COALESCE(s.plan,'existing') AS plan
+                FROM devices d
+                JOIN reseller_devices rd ON rd.device_id=d.id
+                LEFT JOIN subscriptions s ON s.device_id=d.id
+                WHERE d.mac_alias=? COLLATE NOCASE AND rd.reseller_id=? AND EXISTS (SELECT 1 FROM reseller_ledger l
+                    WHERE l.device_id=d.id AND l.reseller_id=rd.reseller_id AND l.delta<0
+                    AND l.reason LIKE '12-month license: %')""",
+                (data.mac, account["id"])).fetchall()
+        if not row:
+            raise HTTPException(404, "MAC not found in your reseller devices.")
+        if len(row) != 1:
+            raise HTTPException(409, "Multiple devices registered with this MAC; contact admin.")
+        row = row[0]
+        today = datetime.now(timezone.utc).date().isoformat()
+        valid = bool(row["active"]) and (row["expires_at"] is None or row["expires_at"] >= today)
+        return {"mac": row["mac_alias"], "active": bool(row["active"]),
+                "valid": valid, "expires_at": row["expires_at"], "plan": row["plan"]}
 
     @router.post("/reseller/api/activate")
     def reseller_activate(data: Activation, account: dict = Depends(reseller)):
@@ -238,6 +328,10 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
                 raise HTTPException(409, "Multiple devices registered with this MAC; contact admin.")
 
             device = devices[0]
+            owner = db.execute("SELECT reseller_id FROM reseller_devices WHERE device_id=?",
+                               (device["id"],)).fetchone()
+            if owner and owner["reseller_id"] != account["id"]:
+                raise HTTPException(409, "This MAC is assigned to another reseller.")
             today = datetime.now(timezone.utc).date()
             # An active free trial can be upgraded; an active paid/lifetime
             # license must not be charged again. Expired licenses are renewable.
@@ -253,8 +347,7 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
                 raise HTTPException(409, "Insufficient reseller credits or disabled account.")
 
             expiry = (add_months(today, 12) - timedelta(days=1)).isoformat()
-            db.execute("""INSERT INTO reseller_devices(reseller_id,device_id) VALUES(?,?)
-                ON CONFLICT(device_id) DO UPDATE SET reseller_id=excluded.reseller_id""",
+            db.execute("""INSERT OR IGNORE INTO reseller_devices(reseller_id,device_id) VALUES(?,?)""",
                 (account["id"], device["id"]))
             db.execute("UPDATE devices SET active=1,expires_at=? WHERE id=?",
                        (expiry, device["id"]))

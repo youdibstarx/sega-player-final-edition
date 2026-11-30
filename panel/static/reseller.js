@@ -18,7 +18,10 @@ async function api(path, method='GET', body) {
       'MAC not registered. Open SEGA PLAYER on this device first.': 'هاد MAC باقي ما تسجّلش فالنظام. فتح تطبيق SEGA PLAYER فالجهاز أولاً.',
       'Multiple devices registered with this MAC; contact admin.': 'كاين أكثر من جهاز بنفس MAC. تاصل بالمدير باش يصحح التسجيل.',
       'This MAC already has an active license.': 'هاد MAC عندو رخصة مفعّلة وسارية، ما غاديش يتخصم ليك الرصيد.',
-      'Insufficient reseller credits or disabled account.': 'الرصيد ما كافيش أو حساب الموزع موقوف.'
+      'Insufficient reseller credits or disabled account.': 'الرصيد ما كافيش أو حساب الموزع موقوف.',
+      'MAC not found in your reseller devices.': 'هاد MAC ما مرتبطش بحساب الموزع ديالك.',
+      'This MAC is assigned to another reseller.': 'هاد MAC مربوط بموزع آخر.',
+      'Select an approved M3U host.': 'اختار هوست M3U من اللائحة.'
     };
     throw Error(messages[detail] || ('تعذر تنفيذ العملية (خطأ ' + response.status + ')' + (detail ? ': ' + detail : '')));
   }
@@ -34,17 +37,51 @@ async function load() {
   for (const device of data.devices) {
     const row = document.createElement('tr');
     const status = device.active ? (device.plan === 'trial' ? 'تجربة' : 'مفعّل') : 'غير مفعّل';
-    for (const value of [device.label || device.id, device.mac_alias, status, device.expires_at || '—']) {
+    for (const value of [device.label || device.id, device.mac_alias, status, device.expires_at || '—', device.m3u_host || 'الهوست الأصلي']) {
       const cell = document.createElement('td');
       cell.textContent = value;
       row.append(cell);
     }
+    const actionCell = document.createElement('td');
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'هوست M3U للجهاز ' + device.mac_alias);
+    select.dir = 'ltr';
+    select.add(new Option('الهوست الأصلي', ''));
+    for (const host of data.m3u_hosts) select.add(new Option(host, host));
+    if (device.m3u_host && !data.m3u_hosts.includes(device.m3u_host)) {
+      select.add(new Option('الهوست المحفوظ غير متاح', device.m3u_host, true, true));
+      select.options[select.selectedIndex].disabled = true;
+    }
+    select.value = device.m3u_host;
+    const changeHost = document.createElement('button');
+    changeHost.type = 'button';
+    changeHost.textContent = 'حفظ الهوست';
+    changeHost.disabled = true;
+    select.addEventListener('change', () => {
+      changeHost.disabled = select.value === device.m3u_host;
+    });
+    changeHost.addEventListener('click', async () => {
+      select.disabled = true;
+      changeHost.disabled = true;
+      try {
+        await api('m3u-host', 'PUT', {mac: device.mac_alias, host: select.value});
+        await load();
+        $('#status').textContent = 'تحفظ هوست M3U للجهاز ' + device.mac_alias + '.';
+      } catch (error) {
+        $('#status').textContent = error.message;
+      } finally {
+        select.disabled = false;
+        changeHost.disabled = select.value === device.m3u_host;
+      }
+    });
+    actionCell.append(select, ' ', changeHost);
+    row.append(actionCell);
     tbody.append(row);
   }
   if (!data.devices.length) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 4;
+    cell.colSpan = 6;
     cell.textContent = 'مازال ما فعّلتي حتى جهاز.';
     row.append(cell);
     tbody.append(row);
@@ -91,6 +128,31 @@ $('#logout').addEventListener('click', async () => {
     window.location.replace('/reseller/login');
   } catch (error) {
     $('#status').textContent = error.message;
+    button.disabled = false;
+  }
+});
+
+$('#check-mac-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const input = $('#check-mac');
+  const button = $('#check-mac-button');
+  const result = $('#check-mac-result');
+  button.disabled = true;
+  result.textContent = 'جارٍ فحص MAC...';
+  try {
+    const data = await api('check-mac', 'POST', {mac: input.value.trim().toUpperCase()});
+    if (!data.active) {
+      result.textContent = data.mac + ': غير مفعّل.';
+    } else if (data.valid && !data.expires_at) {
+      result.textContent = data.mac + ': الرخصة سارية بدون تاريخ انتهاء.';
+    } else if (data.valid) {
+      result.textContent = data.mac + ': الرخصة سارية حتى ' + data.expires_at + '.';
+    } else {
+      result.textContent = data.mac + ': انتهت الصلاحية بتاريخ ' + (data.expires_at || 'غير محدد') + '.';
+    }
+  } catch (error) {
+    result.textContent = error.message;
+  } finally {
     button.disabled = false;
   }
 });

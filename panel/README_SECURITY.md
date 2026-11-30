@@ -52,6 +52,14 @@ provided through the server environment, never committed. The staging project us
 its own named volume and loopback port **18000**, separate from the original panel's
 port 8000. It creates an empty test database. No automatic deployment is configured.
 
+For signed server-link discovery, also provide `SEGA_ENDPOINT_SIGNING_PRIVATE_KEY`
+to Docker Compose as PKCS#8 DER encoded in Base64. The compose file forwards this
+variable to the panel container. Keep it only in the host environment or a protected
+`.env` file excluded from Git. If it is absent or invalid, the admin screen reports
+that signing is disabled and `/api/v1/endpoints` returns 503; publishing new links
+is blocked. The matching public key must already be pinned in the APK build as
+`SEGA_ENDPOINT_PUBLIC_KEY`.
+
 Serve it behind an HTTPS reverse proxy with a valid certificate. Public HTTP should
 be rejected for API requests, not used to receive credentials before redirecting.
 The internal loopback connection is HTTP; TLS is terminated by the proxy. Set body
@@ -67,6 +75,25 @@ This is incremental protection, not proof against a copied valid device key or a
 modified APK. Strong per-device credentials, session tokens and rotation require a
 coordinated protocol migration with the real production backend. No shared secret
 has been embedded in the Android APK and no device credentials have been rotated.
+
+## Reseller MAC lookup and M3U host changes
+
+In the reseller portal, check a MAC to see the app license expiry. The device
+list and host controls use activation records from the signed-in reseller.
+
+Set `SEGA_M3U_HOST_MIGRATIONS` in the panel environment to a JSON object
+mapping each original M3U origin to an array of replacement origins approved
+for the same provider. For example:
+
+```dotenv
+SEGA_M3U_HOST_MIGRATIONS='{"https://old.example.com":["https://new.example.com:8443"]}'
+```
+
+After restarting the panel, resellers can select a listed target per MAC and
+can restore the original host. Changes take effect when the player refreshes
+its configuration. Only panel-managed playlists with a matching source and
+target are rewritten. Path and query parameters are preserved. Use replacement
+hosts authorized to receive the corresponding playlist credentials.
 
 ## Verification
 
