@@ -7,12 +7,47 @@ import secrets
 import sqlite3
 import time
 from datetime import datetime, timezone
+from ipaddress import ip_address
+from urllib.parse import urlsplit, urlunsplit
 from fastapi import APIRouter, Depends, HTTPException, Request
 from admin_auth import localized_asset
 from fastapi.responses import JSONResponse, RedirectResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from security import check_login_attempt
+
+
+def m3u_host_matches(url: str, old_host: str) -> bool:
+    try:
+        original = urlsplit(url)
+        old = urlsplit(old_host if "://" in old_host else "//" + old_host)
+        return bool(
+            original.scheme in {"http", "https"} and original.hostname and old.hostname
+            and (not old.scheme or old.scheme.lower() == original.scheme.lower())
+            and original.hostname.lower() == old.hostname.lower()
+            and (old.port is None or original.port == old.port)
+        )
+    except ValueError:
+        return False
+
+
+def apply_m3u_host(url: str, old_host: str | None, new_host: str | None) -> str:
+    """Replace a matching M3U origin while preserving credentials, path and query."""
+    if not old_host or not new_host or not m3u_host_matches(url, old_host):
+        return url
+    try:
+        original = urlsplit(url)
+        new = urlsplit(new_host if "://" in new_host else "//" + new_host)
+        if not new.hostname:
+            return url
+        userinfo = original.netloc.rsplit("@", 1)[0] + "@" if "@" in original.netloc else ""
+        scheme = new.scheme.lower() if new.scheme else original.scheme
+        return urlunsplit((scheme, userinfo + new.netloc,
+                           original.path, original.query, original.fragment))
+    except ValueError:
+        return url
+
+
 
 def install(app, database, admin_only, limiter, base, add_months, now_iso):
     router = APIRouter()
@@ -22,6 +57,11 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
     # Session tokens are stored as hashes, not plaintext. Existing reseller
     # accounts and credit balances are preserved during this migration.
     with database() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS reseller_m3u_host_rules (
+            reseller_id INTEGER PRIMARY KEY REFERENCES resellers(id) ON DELETE CASCADE,
+            old_host TEXT NOT NULL,
+            new_host TEXT NOT NULL
+        )""")
         db.execute("""CREATE TABLE IF NOT EXISTS reseller_sessions (
             token_hash TEXT PRIMARY KEY,
             reseller_id INTEGER NOT NULL REFERENCES resellers(id) ON DELETE CASCADE,
@@ -85,6 +125,54 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
             if not re.fullmatch(r"[0-9A-F]{12}", raw):
                 raise ValueError("Invalid MAC address")
             return ":".join(raw[index:index + 2] for index in range(0, 12, 2))
+
+    def normalize_m3u_host(value):
+        value = value.strip()
+        if not value:
+            return ""
+        has_scheme = "://" in value
+        candidate = value if has_scheme else "//" + value
+        try:
+            parsed = urlsplit(candidate)
+            hostname = parsed.hostname or ""
+            port = parsed.port
+            scheme = parsed.scheme.lower() if has_scheme else ""
+            if (scheme and scheme not in {"http", "https"} or not hostname
+                    or parsed.username or parsed.password
+                    or parsed.path not in {"", "/"} or parsed.query or parsed.fragment
+                    or any(c.isspace() or ord(c) < 32 for c in candidate)):
+                raise ValueError()
+            try:
+                ip_address(hostname)
+            except ValueError:
+                valid_domain = re.fullmatch(r"(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", hostname)
+                valid_local = re.fullmatch(r"(?i)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", hostname)
+                if not (valid_domain or valid_local):
+                    raise ValueError()
+            authority = f"[{hostname.lower()}]" if ":" in hostname else hostname.lower()
+            if port is not None:
+                authority += f":{port}"
+            return f"{scheme}://{authority}" if scheme else authority
+        except ValueError:
+            raise ValueError("Enter a host with an optional HTTP(S) scheme and port only") from None
+
+    class M3uHostReplacement(BaseModel):
+        model_config = {"extra": "forbid"}
+        old_host: str = Field(default="", max_length=270)
+        new_host: str = Field(default="", max_length=270)
+
+        @field_validator("old_host", "new_host")
+        @classmethod
+        def normalized_host(cls, value):
+            return normalize_m3u_host(value)
+
+        @model_validator(mode="after")
+        def validate_replacement(self):
+            if bool(self.old_host) != bool(self.new_host):
+                raise ValueError("Enter both the old host and the new host, or clear both.")
+            if self.old_host and self.old_host == self.new_host:
+                raise ValueError("The old host and new host must be different.")
+            return self
 
     @router.get("/reseller/login")
     def reseller_login_page(request: Request):
@@ -216,9 +304,51 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
                 FROM devices d JOIN reseller_devices rd ON rd.device_id=d.id
                 LEFT JOIN subscriptions s ON s.device_id=d.id
                 WHERE rd.reseller_id=? ORDER BY d.last_seen DESC""",(account["id"],))]
+            replacement = db.execute("""SELECT old_host,new_host FROM reseller_m3u_host_rules
+                WHERE reseller_id=?""", (account["id"],)).fetchone()
+            m3u_replacement = dict(replacement) if replacement else {"old_host": "", "new_host": ""}
             ledger = [dict(r) for r in db.execute("""SELECT id,delta,reason,created_at
                 FROM reseller_ledger WHERE reseller_id=? ORDER BY id DESC LIMIT 100""",(account["id"],))]
-        return {"username":account["username"],"credits":account["credits"],"devices":devices,"ledger":ledger}
+        return {"username":account["username"],"credits":account["credits"],"devices":devices,
+                "m3u_host_replacement":m3u_replacement,"ledger":ledger}
+
+    @router.post("/reseller/api/m3u-host/preview")
+    def reseller_preview_m3u_host(data: M3uHostReplacement, account: dict = Depends(reseller)):
+        if not data.old_host or not data.new_host:
+            raise HTTPException(422, "Enter both the old host and the new host to preview.")
+        with database() as db:
+            assigned_macs = [row["device_id"] for row in db.execute(
+                "SELECT device_id FROM reseller_devices WHERE reseller_id=?", (account["id"],))]
+            playlist_urls = [dict(row) for row in db.execute("""SELECT rd.device_id,p.url
+                FROM reseller_devices rd JOIN playlists p ON p.is_global=1 OR EXISTS(
+                    SELECT 1 FROM device_playlists dp
+                    WHERE dp.device_id=rd.device_id AND dp.playlist_id=p.id)
+                WHERE rd.reseller_id=?""", (account["id"],))]
+            playlist_urls.extend(dict(row) for row in db.execute("""SELECT rd.device_id,pp.url
+                FROM reseller_devices rd JOIN personal_playlists pp ON pp.device_id=rd.device_id
+                WHERE rd.reseller_id=?""", (account["id"],)))
+        matching = [row for row in playlist_urls if m3u_host_matches(row["url"], data.old_host)]
+        return {
+            "assigned_macs": len(assigned_macs),
+            "affected_macs": len({row["device_id"] for row in matching}),
+            "total_playlist_urls": len(playlist_urls),
+            "matching_playlist_urls": len(matching),
+        }
+
+    @router.put("/reseller/api/m3u-host")
+    def reseller_set_m3u_host(data: M3uHostReplacement, account: dict = Depends(reseller)):
+        """Set or clear the old-to-new M3U host replacement for this reseller."""
+        with database() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if data.old_host:
+                db.execute("""INSERT INTO reseller_m3u_host_rules(reseller_id,old_host,new_host)
+                    VALUES(?,?,?) ON CONFLICT(reseller_id) DO UPDATE SET
+                    old_host=excluded.old_host,new_host=excluded.new_host""",
+                    (account["id"], data.old_host, data.new_host))
+            else:
+                db.execute("DELETE FROM reseller_m3u_host_rules WHERE reseller_id=?",
+                           (account["id"],))
+        return {"saved": True, "old_host": data.old_host, "new_host": data.new_host}
 
     @router.post("/reseller/api/activate")
     def reseller_activate(data: Activation, account: dict = Depends(reseller)):

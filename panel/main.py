@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional, Literal
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from admin_auth import localized_asset
@@ -17,7 +18,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.concurrency import run_in_threadpool
 from security import RateLimiter
 from proof import DeviceProofs
-from reseller import install as install_reseller
+from reseller import apply_m3u_host, install as install_reseller
 from admin_auth import install as install_admin_auth
 from endpoint_management import install as install_endpoint_management
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -417,14 +418,23 @@ async def device_config(device_id: str, request: Request):
                 LEFT JOIN device_playlists dp ON dp.playlist_id=p.id
                 WHERE p.is_global=1 OR dp.device_id=? ORDER BY p.id DESC
             """, (device_id,)).fetchall()
+            host_row = db.execute("""SELECT h.old_host,h.new_host FROM reseller_devices rd
+                JOIN reseller_m3u_host_rules h ON h.reseller_id=rd.reseller_id
+                WHERE rd.device_id=?""", (device_id,)).fetchone()
+            m3u_replacement = dict(host_row) if host_row else None
         else:
             playlist_rows = []
+            m3u_replacement = None
+    playlists = [dict(r) for r in playlist_rows] + (personal_for_config(device_id) if enabled else [])
+    if m3u_replacement:
+        playlists = [{**playlist, "url": apply_m3u_host(
+            playlist["url"], m3u_replacement["old_host"], m3u_replacement["new_host"])}
+            for playlist in playlists]
     return {
         "active": enabled, "expires_at": device["expires_at"],
         "app_name": settings["app_name"], "accent_color": settings["accent_color"],
         "background_url": settings["background_url"], "logo_url": settings["logo_url"],
-        "theme_id": settings["theme_id"],
-        "playlists": [dict(r) for r in playlist_rows] + (personal_for_config(device_id) if enabled else [])
+        "theme_id": settings["theme_id"], "playlists": playlists
     }
 
 

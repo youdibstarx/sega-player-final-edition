@@ -159,6 +159,64 @@ class ResellerTests(unittest.TestCase):
                                        (reseller_id,)).fetchone()[0], 3)
             self.assertEqual(db.execute('SELECT count(*) FROM reseller_ledger WHERE delta=-1').fetchone()[0], 1)
 
+    def test_reseller_host_replacement_applies_to_all_assigned_macs(self):
+        reseller_id = self.create("dealer1", "strong-password-1")
+        other_reseller_id = self.create("dealer2", "strong-password-2")
+        second_device = self.register_device("AA:BB:CC:DD:EE:FF")
+        outside_device = self.register_device("10:20:30:40:50:60")
+        with self.m.database() as db:
+            for device_id, owner_id in [
+                (self.device, reseller_id), (second_device, reseller_id),
+                (outside_device, other_reseller_id)
+            ]:
+                db.execute("UPDATE devices SET active=1,expires_at='2099-12-31' WHERE id=?", (device_id,))
+                db.execute("INSERT INTO reseller_devices(reseller_id,device_id) VALUES(?,?)",
+                           (owner_id, device_id))
+            db.execute("INSERT INTO playlists(name,url,is_global,created_at) VALUES(?,?,1,?)",
+                       ("Global", "http://old.example/live?user=one", self.m.now_iso()))
+            db.execute("INSERT INTO personal_playlists(device_id,name,url) VALUES(?,?,?)",
+                       (self.device, "Personal", "http://user:pass@old.example:8080/get.php?x=1"))
+            db.execute("INSERT INTO personal_playlists(device_id,name,url) VALUES(?,?,?)",
+                       (second_device, "Personal", "https://old.example/live/channel"))
+        session = self.login("dealer1", "strong-password-1")
+        preview = self.c.post("/reseller/api/m3u-host/preview", headers=session,
+                               json={"old_host": "old.example", "new_host": "https://new.example:8443"})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json(), {
+            "assigned_macs": 2, "affected_macs": 2,
+            "total_playlist_urls": 4, "matching_playlist_urls": 4,
+        })
+        result = self.c.put("/reseller/api/m3u-host", headers=session,
+                            json={"old_host": "old.example", "new_host": "https://new.example:8443"})
+        self.assertEqual(result.status_code, 200, result.text)
+        state = self.c.get("/reseller/api/state", headers=session).json()
+        self.assertEqual(state["m3u_host_replacement"],
+                         {"old_host": "old.example", "new_host": "https://new.example:8443"})
+        self.assertEqual(len(state["devices"]), 2)
+
+        def config(device_id):
+            response = self.c.get("/api/v1/config", params={"device_id": device_id},
+                                  headers={"X-Device-Key": "AB123C"})
+            self.assertEqual(response.status_code, 200, response.text)
+            return {item["name"]: item["url"] for item in response.json()["playlists"]}
+
+        first = config(self.device)
+        second = config(second_device)
+        outside = config(outside_device)
+        self.assertEqual(first["Global"], "https://new.example:8443/live?user=one")
+        self.assertEqual(first["Personal"], "https://user:pass@new.example:8443/get.php?x=1")
+        self.assertEqual(second["Global"], "https://new.example:8443/live?user=one")
+        self.assertEqual(second["Personal"], "https://new.example:8443/live/channel")
+        self.assertEqual(outside["Global"], "http://old.example/live?user=one")
+
+        invalid = self.c.put("/reseller/api/m3u-host", headers=session,
+                             json={"old_host": "old.example", "new_host": ""})
+        self.assertEqual(invalid.status_code, 422)
+        cleared = self.c.put("/reseller/api/m3u-host", headers=session,
+                             json={"old_host": "", "new_host": ""})
+        self.assertEqual(cleared.status_code, 200, cleared.text)
+        self.assertEqual(config(self.device)["Global"], "http://old.example/live?user=one")
+
     def test_login_page_logout_and_mac_fields(self):
         self.create("dealer1", "strong-password-1")
         page = self.c.get("/reseller/login")
