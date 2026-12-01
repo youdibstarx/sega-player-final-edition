@@ -30,43 +30,25 @@ async function load() {
   $('#username').textContent = data.username;
   $('#credits').textContent = String(data.credits);
   $('#count').textContent = String(data.devices.length);
+  const replacement = data.m3u_host_replacement || {old_host: '', new_host: ''};
+  $('#old-m3u-host').value = replacement.old_host || '';
+  $('#new-m3u-host').value = replacement.new_host || '';
   const tbody = $('#devices');
   tbody.replaceChildren();
   for (const device of data.devices) {
     const row = document.createElement('tr');
     const status = device.active ? (device.plan === 'trial' ? 'تجربة' : 'مفعّل') : 'غير مفعّل';
-    for (const value of [device.label || device.id, device.mac_alias, status, device.expires_at || '—', device.m3u_host || 'الهوست الأصلي']) {
+    for (const value of [device.label || device.id, device.mac_alias, status, device.expires_at || '—']) {
       const cell = document.createElement('td');
       cell.textContent = value;
       row.append(cell);
     }
-    const actionCell = document.createElement('td');
-    const changeHost = document.createElement('button');
-    changeHost.type = 'button';
-    changeHost.textContent = 'تغيير الهوست';
-    changeHost.addEventListener('click', async () => {
-      const host = prompt('دخل هوست M3U (مثال: http://example.com:8080). غادي يتبدل غير البروتوكول والدومين والمنفذ، والمسار وباقي بيانات الرابط غادي يبقاو. خلي الخانة فارغة للرجوع للهوست الأصلي.', device.m3u_host || '');
-      if (host === null) return;
-      if (!confirm('تأكيد تغيير هوست M3U لهذا الجهاز فقط: ' + device.mac_alias + '؟')) return;
-      changeHost.disabled = true;
-      try {
-        await api('m3u-host', 'PUT', {mac: device.mac_alias, host: host.trim()});
-        await load();
-        $('#status').textContent = 'تبدل هوست M3U غير للجهاز ' + device.mac_alias + '.';
-      } catch (error) {
-        $('#status').textContent = error.message;
-      } finally {
-        changeHost.disabled = false;
-      }
-    });
-    actionCell.append(changeHost);
-    row.append(actionCell);
     tbody.append(row);
   }
   if (!data.devices.length) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 6;
+    cell.colSpan = 4;
     cell.textContent = 'مازال ما فعّلتي حتى جهاز.';
     row.append(cell);
     tbody.append(row);
@@ -84,6 +66,33 @@ async function load() {
   }
   $('#status').textContent = 'الحساب جاهز';
 }
+$('#m3u-host-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const oldHost = $('#old-m3u-host').value.trim();
+  const newHost = $('#new-m3u-host').value.trim();
+  if (!!oldHost !== !!newHost) {
+    $('#status').textContent = 'دخل الهوست القديم والجديد بجوج، أو مسحهم بجوج باش ترجع الروابط الأصلية.';
+    return;
+  }
+  const count = $('#count').textContent;
+  const action = oldHost ? 'تبديل ' + oldHost + ' بـ ' + newHost : 'مسح إعداد استبدال الهوست';
+  if (!confirm(action + ' على جميع أجهزة MAC التابعة لحسابك (' + count + ' جهاز)؟')) return;
+  const button = $('#save-m3u-host');
+  button.disabled = true;
+  $('#status').textContent = 'جارٍ حفظ إعداد الهوست...';
+  try {
+    await api('m3u-host', 'PUT', {old_host: oldHost, new_host: newHost});
+    await load();
+    $('#status').textContent = oldHost
+      ? 'تسجّل استبدال الهوست لجميع أجهزة MAC التابعة لحسابك.'
+      : 'تحيد إعداد الاستبدال ورجعات الروابط للهوست الأصلي.';
+  } catch (error) {
+    $('#status').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $('#activate-form').addEventListener('submit', async event => {
   event.preventDefault();
   const input = $('#mac');
