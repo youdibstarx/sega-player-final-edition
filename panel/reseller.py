@@ -8,7 +8,7 @@ import sqlite3
 import time
 from datetime import datetime, timezone
 from ipaddress import ip_address
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from fastapi import APIRouter, Depends, HTTPException, Request
 from admin_auth import localized_asset
 from fastapi.responses import JSONResponse, RedirectResponse
