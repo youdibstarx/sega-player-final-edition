@@ -308,5 +308,17 @@
   "تعديل الموزع": "Edit reseller",
   "قائمة الموزعين": "Reseller directory",
   "جارٍ": "Currently",
-  "لا يوجد موزعون بعد": "No resellers yet"
+  "لا يوجد موزعون بعد": "No resellers yet",
+  "استبدال هوست M3U": "Replace M3U host",
+  "دخل الهوست القديم والجديد باش يتبدل الهوست القديم لجميع عناوين M3U ديال أجهزة MAC التابعة لحسابك. المسار وبيانات الدخول وباقي الرابط كيبقاو كيف ما هما. مسح الجوج كيرجع الروابط للهوست الأصلي.": "Enter the old and new hosts to replace the old host in M3U URLs for all MAC devices assigned to your reseller account. Paths, login credentials and the rest of each URL stay the same. Clear both fields to restore the original host.",
+  "الهوست القديم": "Old host",
+  "الهوست الجديد": "New host",
+  "تطبيق على جميع أجهزتي": "Apply to all my devices",
+  "دخل الهوست القديم والجديد بجوج، أو مسحهم بجوج باش ترجع الروابط الأصلية.": "Enter both hosts, or clear both to restore the original URLs.",
+  "جارٍ حفظ إعداد الهوست...": "Saving host replacement...",
+  "تسجّل استبدال الهوست لجميع أجهزة MAC التابعة لحسابك.": "Host replacement saved for all MAC devices assigned to your reseller account.",
+  "تحيد إعداد الاستبدال ورجعات الروابط للهوست الأصلي.": "Host replacement cleared. Playlist URLs now use their original host.",
+  "تبديل ": "Replace ",
+  " بـ ": " with ",
+  "مسح إعداد استبدال الهوست": "Clear host replacement"
 }
