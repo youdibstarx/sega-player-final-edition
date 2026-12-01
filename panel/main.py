@@ -402,18 +402,26 @@ async def register(device: DeviceRegistration, request: Request):
     return {"registered": True, "activation_required": not enabled_device(row)}
 
 
-def apply_m3u_host(url: str, host: str | None) -> str:
-    """Replace only the scheme and authority, preserving each playlist path and query."""
-    if not host:
+def apply_m3u_host(url: str, old_host: str | None, new_host: str | None) -> str:
+    """Replace a matching M3U origin while preserving credentials, path and query."""
+    if not old_host or not new_host:
         return url
     try:
         original = urlsplit(url)
-        override = urlsplit(host)
-        if (original.scheme not in {"http", "https"} or not original.netloc
-                or override.scheme not in {"http", "https"} or not override.netloc):
+        old = urlsplit(old_host if "://" in old_host else "//" + old_host)
+        new = urlsplit(new_host if "://" in new_host else "//" + new_host)
+        if (original.scheme not in {"http", "https"} or not original.hostname
+                or not new.hostname or not old.hostname):
+            return url
+        if old.scheme and old.scheme.lower() != original.scheme.lower():
+            return url
+        if original.hostname.lower() != old.hostname.lower():
+            return url
+        if old.port is not None and original.port != old.port:
             return url
         userinfo = original.netloc.rsplit("@", 1)[0] + "@" if "@" in original.netloc else ""
-        return urlunsplit((override.scheme, userinfo + override.netloc,
+        scheme = new.scheme.lower() if new.scheme else original.scheme
+        return urlunsplit((scheme, userinfo + new.netloc,
                            original.path, original.query, original.fragment))
     except ValueError:
         return url
@@ -435,14 +443,18 @@ async def device_config(device_id: str, request: Request):
                 LEFT JOIN device_playlists dp ON dp.playlist_id=p.id
                 WHERE p.is_global=1 OR dp.device_id=? ORDER BY p.id DESC
             """, (device_id,)).fetchall()
-            host_row = db.execute("SELECT host FROM device_m3u_hosts WHERE device_id=?", (device_id,)).fetchone()
-            m3u_host = host_row["host"] if host_row else None
+            host_row = db.execute("""SELECT h.old_host,h.new_host FROM reseller_devices rd
+                JOIN reseller_m3u_host_rules h ON h.reseller_id=rd.reseller_id
+                WHERE rd.device_id=?""", (device_id,)).fetchone()
+            m3u_replacement = dict(host_row) if host_row else None
         else:
             playlist_rows = []
-            m3u_host = None
+            m3u_replacement = None
     playlists = [dict(r) for r in playlist_rows] + (personal_for_config(device_id) if enabled else [])
-    if m3u_host:
-        playlists = [{**playlist, "url": apply_m3u_host(playlist["url"], m3u_host)} for playlist in playlists]
+    if m3u_replacement:
+        playlists = [{**playlist, "url": apply_m3u_host(
+            playlist["url"], m3u_replacement["old_host"], m3u_replacement["new_host"])}
+            for playlist in playlists]
     return {
         "active": enabled, "expires_at": device["expires_at"],
         "app_name": settings["app_name"], "accent_color": settings["accent_color"],
