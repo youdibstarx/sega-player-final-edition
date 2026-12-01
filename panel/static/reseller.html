@@ -34,8 +34,23 @@
     <p class="hint">إذا ما تعرفش الجهاز، افتح تطبيق SEGA PLAYER فيه وخليه يسجّل فالنظام أولاً. الرخصة للمشغّل فقط ولا تشمل محتوى IPTV.</p>
   </section>
   <section>
+    <h2>استبدال هوست M3U</h2>
+    <p>دخل الهوست القديم والجديد باش يتبدل الهوست القديم لجميع عناوين M3U ديال أجهزة MAC التابعة لحسابك. المسار وبيانات الدخول وباقي الرابط كيبقاو كيف ما هما. مسح الجوج كيرجع الروابط للهوست الأصلي.</p>
+    <form id="m3u-host-form" class="activate-form">
+      <label for="old-m3u-host">الهوست القديم
+        <input id="old-m3u-host" name="old_host" type="text" maxlength="270" dir="ltr"
+               autocomplete="url" spellcheck="false" placeholder="old-provider.example:8080">
+      </label>
+      <label for="new-m3u-host">الهوست الجديد
+        <input id="new-m3u-host" name="new_host" type="text" maxlength="270" dir="ltr"
+               autocomplete="url" spellcheck="false" placeholder="new-provider.example:8080">
+      </label>
+      <button id="save-m3u-host" type="submit">تطبيق على جميع أجهزتي</button>
+    </form>
+  </section>
+  <section>
     <h2>الأجهزة التي فعلتها</h2>
-    <div class="table"><table><thead><tr><th>الجهاز</th><th>MAC</th><th>الحالة</th><th>تاريخ الانتهاء</th><th>هوست M3U</th><th>الإجراء</th></tr></thead><tbody id="devices"></tbody></table></div>
+    <div class="table"><table><thead><tr><th>الجهاز</th><th>MAC</th><th>الحالة</th><th>تاريخ الانتهاء</th></tr></thead><tbody id="devices"></tbody></table></div>
   </section>
   <section>
     <h2>سجل الرصيد والتفعيلات</h2>
