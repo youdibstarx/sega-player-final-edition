@@ -163,7 +163,8 @@
     <string name="connection_and_updates">الاتصال والتحديثات</string>
     <string name="refresh_posters">تحديث صور الأفلام والمسلسلات</string>
     <string name="recovery_title">استرجاع الاتصال بالخادم</string>
-    <string name="recovery_explanation">الإنترنت متاح، لكن تعذر الاتصال باللوحة. أدخل عنوان الخادم الرسمي الجديد من الإدارة.</string>
+    <string name="change_panel_url">تغيير رابط اللوحة</string>
+    <string name="recovery_explanation">أدخل رابط الخادم الرسمي الذي قدمته الإدارة.</string>
     <string name="recovery_url">رابط الخادم الجديد</string>
     <string name="recovery_connect">التحقق والاتصال</string>
     <string name="recovery_retry">إعادة محاولة الروابط المعروفة</string>

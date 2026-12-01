@@ -40,13 +40,12 @@ class BackendEndpointsTest {
         assertEquals(hosts.first(), BackendEndpoints.normalize(hosts.first() + "/"))
     }
 
-    @Test fun manualRecoveryRequiresValidatedInternetAndStartupTransportFailure() {
+    @Test fun manualRecoveryRequiresValidatedInternetAndTransportFailure() {
         val timeout = BackendTransportFailure(BackendTransportFailure.Reason.TIMEOUT)
-        assertTrue(BackendEndpoints.canOfferRecovery(true, true, timeout))
-        assertFalse(BackendEndpoints.canOfferRecovery(true, false, timeout))
-        assertFalse(BackendEndpoints.canOfferRecovery(false, true, timeout))
-        assertFalse(BackendEndpoints.canOfferRecovery(true, true, BackendAccessDenied()))
-        assertFalse(BackendEndpoints.canOfferRecovery(true, true, BackendHttpError(429)))
+        assertTrue(BackendEndpoints.canOfferRecovery(true, timeout))
+        assertFalse(BackendEndpoints.canOfferRecovery(false, timeout))
+        assertFalse(BackendEndpoints.canOfferRecovery(true, BackendAccessDenied()))
+        assertFalse(BackendEndpoints.canOfferRecovery(true, BackendHttpError(429)))
     }
 
     @Test fun manualAddressRequiresHttpsAndSignedMembershipWithoutRollback() {

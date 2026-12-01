@@ -252,7 +252,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
         } catch (ex: Exception) {
             if (ex is CancellationException) throw ex
             val lastVerified = verifiedAt
-            recoveryRequired = BackendEndpoints.canOfferRecovery(lastVerified == null,
+            recoveryRequired = BackendEndpoints.canOfferRecovery(
                 BackendEndpoints.hasValidatedInternet(context), ex)
             val graceExpired = lastVerified == null ||
                 AccessGrace.remaining(lastVerified, android.os.SystemClock.elapsedRealtime()) == 0L
@@ -333,6 +333,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
                     }, onRetry = { if (!recoveryBusy) refreshToken++ })
                 } else if (!config.active) {
                     DeviceActivationScreen(identity, message, onRefresh = { refreshToken++ },
+                        onChangePanel = { recoveryResult = null; recoveryRequired = true },
                         copyMac = { clipboard.setText(AnnotatedString(identity.virtualMac)) },
                         copyKey = { clipboard.setText(AnnotatedString(identity.key)) })
                 } else {
@@ -723,7 +724,9 @@ private fun SettingsPage(modifier: Modifier, identity: DeviceIdentity, config: A
         DeviceInfoCard("Device Key", identity.key, accent) {
             clipboard.setText(AnnotatedString(identity.key))
         }
-        Spacer(Modifier.height(19.dp))
+        Spacer(Modifier.height(12.dp))
+        BouquetOrderSettings(config.playlists, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(12.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(surfaceColor).padding(20.dp)) {
             Text("التراخيص والقوائم", fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(9.dp))
