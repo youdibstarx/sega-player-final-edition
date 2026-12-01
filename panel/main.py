@@ -18,7 +18,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.concurrency import run_in_threadpool
 from security import RateLimiter
 from proof import DeviceProofs
-from reseller import install as install_reseller
+from reseller import apply_m3u_host, install as install_reseller
 from admin_auth import install as install_admin_auth
 from endpoint_management import install as install_endpoint_management
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
