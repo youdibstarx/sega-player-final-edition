@@ -179,6 +179,13 @@ class ResellerTests(unittest.TestCase):
             db.execute("INSERT INTO personal_playlists(device_id,name,url) VALUES(?,?,?)",
                        (second_device, "Personal", "https://old.example/live/channel"))
         session = self.login("dealer1", "strong-password-1")
+        preview = self.c.post("/reseller/api/m3u-host/preview", headers=session,
+                               json={"old_host": "old.example", "new_host": "https://new.example:8443"})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json(), {
+            "assigned_macs": 2, "affected_macs": 2,
+            "total_playlist_urls": 4, "matching_playlist_urls": 4,
+        })
         result = self.c.put("/reseller/api/m3u-host", headers=session,
                             json={"old_host": "old.example", "new_host": "https://new.example:8443"})
         self.assertEqual(result.status_code, 200, result.text)
