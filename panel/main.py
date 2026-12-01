@@ -402,31 +402,6 @@ async def register(device: DeviceRegistration, request: Request):
     return {"registered": True, "activation_required": not enabled_device(row)}
 
 
-def apply_m3u_host(url: str, old_host: str | None, new_host: str | None) -> str:
-    """Replace a matching M3U origin while preserving credentials, path and query."""
-    if not old_host or not new_host:
-        return url
-    try:
-        original = urlsplit(url)
-        old = urlsplit(old_host if "://" in old_host else "//" + old_host)
-        new = urlsplit(new_host if "://" in new_host else "//" + new_host)
-        if (original.scheme not in {"http", "https"} or not original.hostname
-                or not new.hostname or not old.hostname):
-            return url
-        if old.scheme and old.scheme.lower() != original.scheme.lower():
-            return url
-        if original.hostname.lower() != old.hostname.lower():
-            return url
-        if old.port is not None and original.port != old.port:
-            return url
-        userinfo = original.netloc.rsplit("@", 1)[0] + "@" if "@" in original.netloc else ""
-        scheme = new.scheme.lower() if new.scheme else original.scheme
-        return urlunsplit((scheme, userinfo + new.netloc,
-                           original.path, original.query, original.fragment))
-    except ValueError:
-        return url
-
-
 @APP.get("/api/v1/config")
 async def device_config(device_id: str, request: Request):
     device = await run_in_threadpool(verify_device, device_id, request)
