@@ -56,7 +56,6 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 private val pageBackground: Color
     @Composable get() = appTheme.background
@@ -307,9 +306,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
                 } else if (loading) {
                     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
-                        AppSymbol(color, 84)
-                        Spacer(Modifier.height(28.dp))
-                        Text("SEGA IPTV PLAYER", fontWeight = FontWeight.Black, letterSpacing = 3.sp, fontSize = 24.sp)
+                        AppBrandLogo(Modifier.size(190.dp))
                         Spacer(Modifier.height(20.dp))
                         CircularProgressIndicator(color = color)
                         Spacer(Modifier.height(15.dp))
@@ -380,11 +377,13 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
 }
 
 @Composable
-private fun AppSymbol(accent: Color, size: Int) {
-    Box(Modifier.size(size.dp).clip(RoundedCornerShape((size / 4).dp))
-        .background(Brush.linearGradient(listOf(accent, accent.copy(alpha = .48f)))), contentAlignment = Alignment.Center) {
-        Text("▶", fontSize = (size * .40f).sp, color = Color.White)
-    }
+private fun AppBrandLogo(modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = R.drawable.ic_launcher,
+        contentDescription = "SEGA IPTV Player",
+        modifier = modifier,
+        contentScale = ContentScale.Fit
+    )
 }
 
 @Composable
@@ -397,16 +396,9 @@ private fun Header(config: AppConfig, accent: Color, compact: Boolean, onHome: (
                     .padding(horizontal = 12.dp, vertical = 9.dp))
             Spacer(Modifier.width(12.dp))
         }
-        if (config.logo.isNotBlank()) {
-            AsyncImage(model = config.logo, contentDescription = "الشعار", modifier = Modifier.size(if (compact) 32.dp else 48.dp)
-                .clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Fit)
-        } else AppSymbol(accent, if (compact) 32 else 46)
+        AppBrandLogo(Modifier.size(if (compact) 52.dp else 64.dp))
         Spacer(Modifier.width(11.dp))
-        Column(Modifier.weight(1f)) {
-            Text(config.appName, color = Color.White, fontSize = if (compact) 15.sp else 19.sp, fontWeight = FontWeight.ExtraBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!compact) Text("PREMIUM IPTV PLAYER", fontSize = 9.sp, letterSpacing = 1.sp, color = mutedColor)
-        }
+        Spacer(Modifier.weight(1f))
         Text("● متصل", fontSize = 11.sp, color = Color(0xFF72E4B7))
         Spacer(Modifier.width(12.dp))
         Text("↻", modifier = Modifier.clip(CircleShape).clickable(onClick = onRefresh).padding(10.dp),
@@ -761,9 +753,8 @@ private fun PendingScreen(config: AppConfig, identity: DeviceIdentity, accent: C
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(23.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(40.dp))
-        AppSymbol(accent, 73)
+        AppBrandLogo(Modifier.size(112.dp))
         Spacer(Modifier.height(18.dp))
-        Text(config.appName.uppercase(Locale.ROOT), fontWeight = FontWeight.Black, fontSize = 24.sp, letterSpacing = 2.sp)
         Text("تفعيل الجهاز", color = mutedColor, fontSize = 15.sp)
         Spacer(Modifier.height(25.dp))
         Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = RoundedCornerShape(21.dp),
