@@ -320,5 +320,14 @@
   "تحيد إعداد الاستبدال ورجعات الروابط للهوست الأصلي.": "Host replacement cleared. Playlist URLs now use their original host.",
   "تبديل ": "Replace ",
   " بـ ": " with ",
-  "مسح إعداد استبدال الهوست": "Clear host replacement"
+  "مسح إعداد استبدال الهوست": "Clear host replacement",
+  "حساب الروابط المتأثرة": "Count affected links",
+  "جارٍ حساب الروابط المتأثرة...": "Counting affected links...",
+  "غادي يتبدلو ": "Will change ",
+  " رابط M3U على ": " M3U URLs across ",
+  " MAC من أصل ": " MACs out of ",
+  " تابعين لحسابك.": " assigned to your account.",
+  "كمل الحساب. تقدر تطبق التغيير دابا.": "Count complete. You can apply the change now.",
+  "تعذر حساب الروابط.": "Could not count the links.",
+  "حسب عدد الروابط المتأثرة قبل التطبيق.": "Count affected links before applying."
 }
