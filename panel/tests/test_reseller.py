@@ -172,8 +172,8 @@ class ResellerTests(unittest.TestCase):
                 db.execute("UPDATE devices SET active=1,expires_at='2099-12-31' WHERE id=?", (device_id,))
                 db.execute("INSERT INTO reseller_devices(reseller_id,device_id) VALUES(?,?)",
                            (owner_id, device_id))
-                db.execute("INSERT INTO playlists(name,url,is_global,created_at) VALUES(?,?,1,?)",
-                           ("Global", "http://old.example/live?user=one", self.m.now_iso()))
+            db.execute("INSERT INTO playlists(name,url,is_global,created_at) VALUES(?,?,1,?)",
+                       ("Global", "http://old.example/live?user=one", self.m.now_iso()))
             db.execute("INSERT INTO personal_playlists(device_id,name,url) VALUES(?,?,?)",
                        (self.device, "Personal", "http://user:pass@old.example:8080/get.php?x=1"))
             db.execute("INSERT INTO personal_playlists(device_id,name,url) VALUES(?,?,?)",
