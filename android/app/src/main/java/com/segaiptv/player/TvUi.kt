@@ -152,7 +152,7 @@ private fun TvLanding(config: AppConfig, identity: DeviceIdentity, channelCount:
                     Triple(R.drawable.tile_movies, tr(R.string.movies), "movies"),
                     Triple(R.drawable.tile_series, tr(R.string.series), "series"),
                     Triple(R.drawable.tile_favorites, tr(R.string.favorites), "favorites"),
-                    Triple(R.drawable.tile_playlists, tr(R.string.subscriptions_title), "playlists"),
+                    Triple(R.drawable.tile_playlists, tr(R.string.playlists), "playlists"),
                     Triple(R.drawable.tile_settings, tr(R.string.settings), "settings")
                 )
                 tiles.forEachIndexed { index, tile ->
@@ -205,7 +205,7 @@ private fun TvLandingShortcut(icon: String, label: String, accent: Color, modifi
     }
 }
 
-/** Keep supplied artwork intact; localized content description labels the clickable card. */
+/** Render the artwork and the translated title as separate parts of the same button. */
 @Composable
 private fun ThemeArtworkTile(artwork: Int, label: String, accent: Color,
     modifier: Modifier, onClick: () -> Unit) {
@@ -218,8 +218,17 @@ private fun ThemeArtworkTile(artwork: Int, label: String, accent: Color,
         .border(if (focused) 3.dp else 0.dp, if (focused) accent else Color.Transparent,
             RoundedCornerShape(16.dp))
         .clickable(onClick = onClick).padding(4.dp), contentAlignment = Alignment.Center) {
-        AsyncImage(model = artwork, contentDescription = label,
-            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                AsyncImage(model = artwork, contentDescription = null, modifier = Modifier.fillMaxWidth()
+                    .aspectRatio(355f / 250f).clip(RoundedCornerShape(10.dp)),
+                    contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter)
+            }
+            Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.Center) {
+                Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
