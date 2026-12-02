@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -225,7 +227,8 @@ private fun ThemeArtworkTile(artwork: Int, label: String, accent: Color,
                     contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter)
             }
             Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.Center) {
-                Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                Text(label, modifier = Modifier.clearAndSetSemantics { contentDescription = label },
+                    color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
