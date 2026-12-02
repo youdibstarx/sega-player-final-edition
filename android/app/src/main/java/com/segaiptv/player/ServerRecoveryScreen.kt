@@ -39,7 +39,7 @@ internal fun ServerRecoveryScreen(
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("SEGA PLAYER", style = MaterialTheme.typography.titleLarge)
+                AppBrandLogo(Modifier.size(48.dp))
                 Text(tr(R.string.recovery_title), style = MaterialTheme.typography.titleMedium)
                 Text(tr(R.string.recovery_explanation), textAlign = TextAlign.Center)
                 OutlinedTextField(value = input, onValueChange = { if (it.length <= 270) input = it },

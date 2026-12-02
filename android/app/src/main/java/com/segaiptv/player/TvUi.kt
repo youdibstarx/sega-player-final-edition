@@ -98,7 +98,7 @@ fun TvShell(
             }
             if (query.isNotBlank()) TvAction("×") { query = "" }
             Spacer(Modifier.weight(1f))
-            Text("SEGA PLAYER V3", color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            AppBrandLogo(Modifier.size(36.dp))
         }
         when (page) {
             "channels", "movies", "series" -> CategoryBrowser(
@@ -137,10 +137,8 @@ private fun TvLanding(config: AppConfig, identity: DeviceIdentity, channelCount:
     LaunchedEffect(Unit) { firstFocus.requestFocus() }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("▶", color = accent, fontSize = 26.sp, modifier = Modifier.padding(end = 12.dp))
-            Text("SEGA PLAYER V3", fontSize = 22.sp, fontWeight = FontWeight.Black,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f))
+            AppBrandLogo(Modifier.size(52.dp))
+            Spacer(Modifier.weight(1f))
             HomeClockWeather()
         }
         Spacer(Modifier.height(18.dp))

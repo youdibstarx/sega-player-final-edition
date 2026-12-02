@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 /** Landscape activation/offline screen; all identifiers and actions stay on one page. */
 @Composable
 internal fun DeviceActivationScreen(identity: DeviceIdentity, error: String,
-    onRefresh: () -> Unit, copyMac: () -> Unit, copyKey: () -> Unit) {
+    onRefresh: () -> Unit, copyMac: () -> Unit, copyKey: () -> Unit, onRecovery: () -> Unit = {}) {
     val focus = remember { FocusRequester() }
     val bitmap = remember(identity.virtualMac, identity.key) {
         val matrix = deviceQrMatrix(identity.virtualMac, identity.key)
@@ -34,8 +34,8 @@ internal fun DeviceActivationScreen(identity: DeviceIdentity, error: String,
         val compact = maxHeight < 330.dp
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("▶ SEGA PLAYER V3", color = v3Gold, fontWeight = FontWeight.Bold,
-                    fontSize = if (compact) 18.sp else 23.sp, modifier = Modifier.weight(1f))
+                AppBrandLogo(Modifier.size(if (compact) 32.dp else 48.dp))
+                Spacer(Modifier.weight(1f))
                 LanguagePicker()
             }
             Text(tr(if (error.isBlank()) R.string.activation else R.string.offline),
@@ -57,8 +57,11 @@ internal fun DeviceActivationScreen(identity: DeviceIdentity, error: String,
                 }
             }
             if (error.isNotBlank()) Text(statusText(error), color = Color(0xFFFFC5AD), fontSize = 11.sp, maxLines = 2)
-            TvAction("↻ " + tr(R.string.check_activation),
-                Modifier.fillMaxWidth().focusRequester(focus), onClick = onRefresh)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TvAction("↻ " + tr(R.string.check_activation),
+                    Modifier.weight(1f).focusRequester(focus), onClick = onRefresh)
+                TvAction(tr(R.string.recovery_url), Modifier.weight(1f), onClick = onRecovery)
+            }
             Text(tr(R.string.virtual_mac_note), color = Color.LightGray, fontSize = 10.sp)
         }
     }
