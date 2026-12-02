@@ -329,7 +329,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
                         }
                     }, onRetry = { if (!recoveryBusy) refreshToken++ })
                 } else if (!config.active) {
-                    DeviceActivationScreen(identity, message, onRefresh = { refreshToken++ },
+                    DeviceActivationScreen(identity, message, onRecovery = { recoveryRequired = true }, onRefresh = { refreshToken++ },
                         copyMac = { clipboard.setText(AnnotatedString(identity.virtualMac)) },
                         copyKey = { clipboard.setText(AnnotatedString(identity.key)) })
                 } else {
@@ -377,7 +377,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
 }
 
 @Composable
-private fun AppBrandLogo(modifier: Modifier = Modifier) {
+internal fun AppBrandLogo(modifier: Modifier = Modifier) {
     AsyncImage(
         model = R.drawable.ic_launcher,
         contentDescription = "SEGA IPTV Player",
