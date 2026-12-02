@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (BuildConfig.ENFORCE_OWNER_SIGNATURE && !AppAuthenticity.isTrusted(this)) {
             android.app.AlertDialog.Builder(this)
-                .setTitle("SEGA PLAYER")
+                .setTitle("Speed 8K")
                 .setMessage("تعذر التحقق من توقيع التطبيق. ثبّت النسخة الأصلية من المالك.\nApp signature could not be verified. Install the original owner-signed APK.")
                 .setCancelable(false)
                 .setPositiveButton(android.R.string.ok) { _, _ -> finishAndRemoveTask() }
@@ -380,7 +380,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
 internal fun AppBrandLogo(modifier: Modifier = Modifier) {
     AsyncImage(
         model = R.drawable.ic_launcher,
-        contentDescription = "SEGA IPTV Player",
+        contentDescription = "Speed 8K",
         modifier = modifier,
         contentScale = ContentScale.Fit
     )
