@@ -173,7 +173,7 @@
     <string name="recovery_unreachable">تعذر الوصول إلى خدمة الاسترجاع. تحقق من الرابط وحاول مجدداً.</string>
     <string name="recovery_untrusted">لم يقدم الخادم إعدادات حديثة وموثوقة.</string>
     <string name="recovery_storage">تعذر حفظ الإعدادات الموثوقة.</string>
-    <string name="app_name">Speed 8K</string>
+    <string name="app_name">Faster8K Player</string>
 </resources>
 
 
