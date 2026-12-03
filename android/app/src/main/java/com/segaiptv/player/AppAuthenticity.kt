@@ -8,7 +8,7 @@ import java.security.MessageDigest
 
 /** Local tamper deterrent only. A patched client can remove this check; it is not server attestation. */
 internal object AppAuthenticity {
-    internal const val PACKAGE = "com.segaiptv.player.v3.secure"
+    internal const val PACKAGE = "com.faster8k.player.v3.secure"
     internal const val OWNER_SHA256 = "d25ec500c54c69192ed12bd160ea87ecfbed146fb8ba728cac2b9a95397263b4"
 
     internal fun matchesOwner(packageName: String, currentSigners: List<String>, debuggable: Boolean): Boolean =
