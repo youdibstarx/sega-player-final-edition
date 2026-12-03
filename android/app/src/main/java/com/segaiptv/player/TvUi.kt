@@ -192,7 +192,7 @@ private fun TvLanding(config: AppConfig, identity: DeviceIdentity, channelCount:
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvAction("↻ " + tr(R.string.refresh), onClick = onRefresh)
                 Faster8KDashboardTile(R.drawable.faster8k_exit, tr(R.string.exit_app), accent,
-                    Modifier.width(88.dp).height(68.dp), onExit)
+                    Modifier.width(88.dp).height(68.dp), showCaption = true, onClick = onExit)
             }
         }
     }
@@ -200,7 +200,7 @@ private fun TvLanding(config: AppConfig, identity: DeviceIdentity, channelCount:
 
 @Composable
 private fun Faster8KDashboardTile(artwork: Int, label: String, accent: Color,
-    modifier: Modifier, onClick: () -> Unit) {
+    modifier: Modifier, showCaption: Boolean = false, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (focused) 1.045f else 1f,
@@ -216,8 +216,17 @@ private fun Faster8KDashboardTile(artwork: Int, label: String, accent: Color,
             .padding(3.dp),
         contentAlignment = Alignment.Center
     ) {
-        AsyncImage(model = artwork, contentDescription = label,
-            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        if (showCaption) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                AsyncImage(model = artwork, contentDescription = label,
+                    modifier = Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit)
+                Text("⏻ $label", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        } else {
+            AsyncImage(model = artwork, contentDescription = label,
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        }
     }
 }
 
