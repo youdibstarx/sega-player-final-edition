@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -148,7 +150,7 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
                 }
                 Text(
                     selected?.name ?: localName ?: tr(R.string.lite_packages),
-                    Modifier.weight(1f), color = accent, fontSize = 16.sp,
+                    Modifier.weight(1f).semantics { if (selectedKey == null) contentDescription = "Lite packages" }, color = accent, fontSize = 16.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (selected != null) TvAction(tr(R.string.retry_catalogue)) { retryEntries++ }
