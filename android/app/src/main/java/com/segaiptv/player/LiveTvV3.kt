@@ -47,7 +47,7 @@ fun TvAction(label: String, modifier: Modifier = Modifier, selected: Boolean = f
 @Composable
 fun LiveTvV3(modifier: Modifier = Modifier, channels: List<Channel>, loading: Boolean,
     favorites: Set<String>, warnings: String, onPlay: (Channel) -> Unit,
-    onToggleFavorite: (Channel) -> Unit, includeVod: Boolean = false, search: String = "", showCategories: Boolean = true, orderScope: String? = null) {
+    onToggleFavorite: (Channel) -> Unit, includeVod: Boolean = false, search: String = "", showCategories: Boolean = true) {
     val live = rememberCatalogueWork<List<Channel>>(emptyList(), channels, includeVod) {
         if (includeVod) channels else channels.filter { catalogueKind(it) == "live" }
     }
@@ -61,7 +61,7 @@ fun LiveTvV3(modifier: Modifier = Modifier, channels: List<Channel>, loading: Bo
         (if (onlyFavorites) live.filter { it.url in favorites } else if (search.isNotBlank()) live else groups[category].orEmpty())
             .filter { search.isBlank() || it.name.contains(search, true) }
     }
-    val visible = if (orderScope == null) filtered else orderedChannels(orderScope, filtered, live, search.isBlank() && !onlyFavorites)
+    val visible = filtered
     val channelListState = rememberLazyListState()
     val selectedFocus = remember { FocusRequester() }
     val lastPlayedUrl = remember { ViewerStore.get(context).history(false).firstOrNull()?.channel?.url }
@@ -165,8 +165,8 @@ fun LiveTvV3(modifier: Modifier = Modifier, channels: List<Channel>, loading: Bo
                     }
                 }
             }
-            BoxWithConstraints(Modifier.weight(2.05f).fillMaxHeight()) {
-              val previewHeight = minOf(maxWidth * 9f / 16f, (maxHeight - 105.dp).coerceAtLeast(40.dp))
+            BoxWithConstraints(Modifier.weight(2.15f).fillMaxHeight()) {
+              val previewHeight = minOf(maxWidth * 9f / 16f, (maxHeight - 90.dp).coerceAtLeast(40.dp))
               Column(Modifier.fillMaxSize()) {
                 MediaSurface(selected, Modifier.fillMaxWidth().height(previewHeight))
                 Text(selected?.name ?: tr(R.string.live_tv), color = Color.White, fontSize = 13.sp,

@@ -70,13 +70,14 @@ fun TvShell(
     favorites: Set<String>, accent: Color, warnings: String, error: String,
     onRefresh: () -> Unit, onPlay: (Channel) -> Unit, onToggleFavorite: (Channel) -> Unit,
     onCopyMac: () -> Unit, onCopyKey: () -> Unit,
+    onExit: () -> Unit = {},
     onConnectPlaylist: (Playlist) -> Unit = {}, onDeletePlaylist: (Playlist) -> Unit = {},
     refreshToken: Int = 0, onCategoryLoaded: (List<Channel>) -> Unit = {},
     categoryMemory: CategoryMemory = remember { CategoryMemory() }
 ) {
     val updates = rememberUpdatePrompt()
     if (page == "home") {
-        TvLanding(identity, accent, onPageChange, onCopyMac, onCopyKey)
+        TvLanding(identity, accent, onPageChange, onCopyMac, onCopyKey, onExit)
         return
     }
     if (page == "channels") {
@@ -122,7 +123,6 @@ fun TvShell(
             }
             if (query.isNotBlank()) TvAction("×") { query = "" }
             Spacer(Modifier.weight(1f))
-            AppBrandLogo(Modifier.size(36.dp))
         }
         when (page) {
             "channels", "movies", "series" -> CategoryBrowser(
@@ -134,7 +134,7 @@ fun TvShell(
                 onCopyMac, onCopyKey, Modifier.weight(1f), playlists = allPlaylists,
                 activePlaylistId = activePlaylistId, onConnect = onConnectPlaylist, onDelete = onDeletePlaylist)
             else -> TvSettings(config, identity, channels.size, accent, error,
-                onCopyMac, onCopyKey, Modifier.weight(1f), channels, warnings, loading, updates, { onPageChange("channels") })
+                onCopyMac, onCopyKey, Modifier.weight(1f), channels, warnings, loading, updates)
         }
     }
     if (searchOpen) {
@@ -154,13 +154,10 @@ fun TvShell(
 /** Minimal Faster8K Lite home: one Live tile with device identity below. */
 @Composable
 private fun TvLanding(identity: DeviceIdentity, accent: Color,
-    onPageChange: (String) -> Unit, onCopyMac: () -> Unit, onCopyKey: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AppBrandLogo(Modifier.width(230.dp).height(62.dp))
-            Spacer(Modifier.weight(1f))
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+    onPageChange: (String) -> Unit, onCopyMac: () -> Unit, onCopyKey: () -> Unit, onExit: () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(top = 54.dp, bottom = 62.dp),
+            contentAlignment = Alignment.Center) {
             val tileSize = minOf(maxWidth * .72f, maxHeight * .90f, 380.dp)
             Faster8KDashboardTile(
                 R.drawable.faster8k_lite_live_icon,
@@ -170,10 +167,34 @@ private fun TvLanding(identity: DeviceIdentity, accent: Color,
                 showCaption = false
             ) { onPageChange("channels") }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            CompactIdentity(tr(R.string.virtual_mac), identity.virtualMac, Modifier.weight(1f), onCopyMac)
-            CompactIdentity(tr(R.string.device_key), identity.key, Modifier.weight(1f), onCopyKey)
+        TvFocusItem(onClick = onExit, accent = accent,
+            modifier = Modifier.align(Alignment.TopEnd).height(42.dp), shape = RoundedCornerShape(10.dp)) {
+            Row(Modifier.padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("⏻", color = accent, fontSize = 18.sp)
+                Text(tr(R.string.exit_app), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.Black.copy(alpha = .12f))
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = .12f)), RoundedCornerShape(10.dp))
+            .padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+            LandingIdentity(tr(R.string.virtual_mac), identity.virtualMac, onCopyMac, accent, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(32.dp).background(Color.White.copy(alpha = .16f)))
+            LandingIdentity(tr(R.string.device_key), identity.key, onCopyKey, accent, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun LandingIdentity(title: String, value: String, onClick: () -> Unit, accent: Color, modifier: Modifier) {
+    TvFocusItem(onClick = onClick, accent = accent, modifier = modifier.heightIn(min = 48.dp),
+        shape = RoundedCornerShape(7.dp), transparent = true) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
+            Text("$title  ⧉", color = tvMuted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -218,12 +239,13 @@ private fun TvFocusItem(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     shape: RoundedCornerShape = RoundedCornerShape(16.dp),
+    transparent: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.035f else 1f, label = "tv-focus-scale")
     val background = if (focused) accent.copy(alpha = 0.44f)
-        else if (selected) accent.copy(alpha = 0.22f) else tvSurface
+        else if (selected) accent.copy(alpha = 0.22f) else if (transparent) Color.Transparent else tvSurface
     Box(
         modifier.scale(scale)
             .onFocusChanged { focused = it.isFocused }
@@ -369,7 +391,7 @@ private fun TvChannelGrid(channels: List<Channel>, accent: Color, favorites: Set
 private fun TvSettings(config: AppConfig, identity: DeviceIdentity, count: Int,
     accent: Color, error: String,
     onCopyMac: () -> Unit, onCopyKey: () -> Unit, modifier: Modifier,
-    channels: List<Channel>, warnings: String, loading: Boolean, checkUpdates: () -> Unit, openChannels: () -> Unit
+    channels: List<Channel>, warnings: String, loading: Boolean, checkUpdates: () -> Unit
 ) {
     Row(modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -392,7 +414,6 @@ private fun TvSettings(config: AppConfig, identity: DeviceIdentity, count: Int,
                 ThemePicker(Modifier.weight(1f))
             }
             SettingsGroup(tr(R.string.channels)) {
-                ChannelOrderPicker(openChannels, Modifier.weight(1.25f))
                 ViewerSettings(channels, warnings, error, loading, Modifier.weight(1f))
             }
             SettingsGroup(tr(R.string.connection_and_updates)) {

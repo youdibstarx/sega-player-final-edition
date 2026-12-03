@@ -367,7 +367,8 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
                         onRefresh = { refreshToken++ }, onPlay = { playing = it },
                         onToggleFavorite = { toggleFavorite(it) },
                         onCopyMac = { clipboard.setText(AnnotatedString(identity.virtualMac)) },
-                        onCopyKey = { clipboard.setText(AnnotatedString(identity.key)) }
+                        onCopyKey = { clipboard.setText(AnnotatedString(identity.key)) },
+                        onExit = { (context as? ComponentActivity)?.finishAndRemoveTask() }
                     )
                     }
                 }

@@ -161,7 +161,7 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
                 TvAction(tr(R.string.retry_catalogue), Modifier.fillMaxWidth()) { retryCategories++ }
             }
             if (selectedKey == null) {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(.35f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(orderedBouquetKeys, key = { it }) { key ->
                         val category = categories.firstOrNull { it.key == key }
                         val localNameKey = key.takeIf { it.startsWith("local:") }?.removePrefix("local:")
@@ -181,7 +181,7 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
                 val visible = if (localName != null) localGroups[localName].orEmpty() else entries
                 key(selectedKey) {
                     LiveTvV3(Modifier.weight(1f).fillMaxWidth(), visible, entriesLoading, favorites, "",
-                        onPlay, onToggleFavorite, search = "", showCategories = false, orderScope = selectedKey)
+                        onPlay, onToggleFavorite, search = "", showCategories = false)
                 }
             }
         }
@@ -242,7 +242,7 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
                     // Child browsers keep their content layout without duplicating the category rail.
                     key(selectedKey) {
                         if (kind == "live") LiveTvV3(Modifier.weight(1f), visible, entriesLoading, favorites, "", onPlay, onToggleFavorite,
-                            search = query, showCategories = false, orderScope = selectedKey)
+                            search = query, showCategories = false)
                         else VodBrowser(Modifier.weight(1f), visible, kind == "series", accent, onPlay,
                             favorites = favorites, onToggleFavorite = onToggleFavorite, loading = entriesLoading, query = query,
                             showCategories = false)
