@@ -75,7 +75,28 @@ fun TvShell(
 ) {
     val updates = rememberUpdatePrompt()
     if (page == "home") {
-        TvLanding(config, identity, channels.size, loading, accent, onPageChange, onRefresh, onPlay, channels)
+        TvLanding(identity, accent, onPageChange, onCopyMac, onCopyKey)
+        return
+    }
+    if (page == "channels") {
+        CategoryBrowser(
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            playlists = config.playlists,
+            page = "channels",
+            channels = channels,
+            localLoading = loading,
+            favorites = favorites,
+            accent = accent,
+            query = "",
+            refreshToken = refreshToken,
+            onPlay = onPlay,
+            onToggleFavorite = onToggleFavorite,
+            onLoaded = onCategoryLoaded,
+            onChoose = {},
+            memory = categoryMemory,
+            singlePane = true,
+            onExit = { onPageChange("home") }
+        )
         return
     }
     var query by rememberSaveable(page) { mutableStateOf("") }
@@ -129,71 +150,29 @@ fun TvShell(
     }
 }
 
-/** Faster8K V2 landing screen with artwork-first navigation for TV and mobile. */
+/** Minimal Faster8K Lite home: one Live tile with device identity below. */
 @Composable
-private fun TvLanding(config: AppConfig, identity: DeviceIdentity, channelCount: Int,
-    loading: Boolean, accent: Color, onPageChange: (String) -> Unit, onRefresh: () -> Unit,
-    onPlay: (Channel) -> Unit, channels: List<Channel>) {
-    val onExit = LocalExitApp.current
-    val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { firstFocus.requestFocus() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp)) {
+private fun TvLanding(identity: DeviceIdentity, accent: Color,
+    onPageChange: (String) -> Unit, onCopyMac: () -> Unit, onCopyKey: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AppBrandLogo(Modifier.width(185.dp).height(46.dp))
-            Spacer(Modifier.width(10.dp))
-            Surface(color = accent.copy(alpha = .16f), shape = RoundedCornerShape(50)) {
-                Text("V2", Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                    color = accent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-            }
+            AppBrandLogo(Modifier.width(230.dp).height(62.dp))
             Spacer(Modifier.weight(1f))
-            HomeClockWeather()
         }
-        Spacer(Modifier.height(12.dp))
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val tiles = listOf(
-                Triple(R.drawable.faster8k_live, tr(R.string.live_tv), "channels"),
-                Triple(R.drawable.faster8k_movies, tr(R.string.movies), "movies"),
-                Triple(R.drawable.faster8k_series, tr(R.string.series), "series"),
-                Triple(R.drawable.faster8k_favorites, tr(R.string.favorites), "favorites"),
-                Triple(R.drawable.tile_playlists, tr(R.string.playlists), "playlists"),
-                Triple(R.drawable.faster8k_settings, tr(R.string.settings), "settings")
-            )
-            val columns = if (maxWidth < 700.dp) 3 else 6
-            val cardHeight = if (columns == 6)
-                minOf(maxHeight * .90f, ((maxWidth - 50.dp) / 6f) * 1.20f)
-            else minOf(maxHeight * .45f, ((maxWidth - 20.dp) / 3f) * 1.12f)
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = false,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 4.dp)
-            ) {
-                items(tiles.size) { index ->
-                    val tile = tiles[index]
-                    Faster8KDashboardTile(tile.first, tile.second, accent,
-                        Modifier.fillMaxWidth().height(cardHeight)
-                            .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)) {
-                        onPageChange(tile.third)
-                    }
-                }
-            }
+            val tileSize = minOf(maxWidth * .72f, maxHeight * .90f, 380.dp)
+            Faster8KDashboardTile(
+                R.drawable.faster8k_lite_live_icon,
+                tr(R.string.live_tv),
+                accent,
+                Modifier.size(tileSize),
+                showCaption = false
+            ) { onPageChange("channels") }
         }
-        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(tr(R.string.app_activation_expiry), color = Color.LightGray, fontSize = 11.sp)
-            Text(config.expires.substringBefore('T').substringBefore(' ').ifBlank { tr(R.string.unspecified) },
-                color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            WatchHistory(onPlay, channels)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TvAction("↻ " + tr(R.string.refresh), onClick = onRefresh)
-                Faster8KDashboardTile(R.drawable.faster8k_exit, tr(R.string.exit_app), accent,
-                    Modifier.width(88.dp).height(68.dp), showCaption = true, onClick = onExit)
-            }
+            CompactIdentity(tr(R.string.virtual_mac), identity.virtualMac, Modifier.weight(1f), onCopyMac)
+            CompactIdentity(tr(R.string.device_key), identity.key, Modifier.weight(1f), onCopyKey)
         }
     }
 }
