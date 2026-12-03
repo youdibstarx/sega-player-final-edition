@@ -27,7 +27,8 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
     onToggleFavorite: (Channel) -> Unit, onLoaded: (List<Channel>) -> Unit, onChoose: () -> Unit,
     loadCategories: (suspend (Playlist, String) -> List<ProviderCategory>)? = null,
     loadEntries: (suspend (ProviderCategory) -> List<Channel>)? = null,
-    memory: CategoryMemory = remember { CategoryMemory() }, m3uOnly: Boolean = false) {
+    memory: CategoryMemory = remember { CategoryMemory() }, m3uOnly: Boolean = false,
+    singlePane: Boolean = false, onExit: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val categoryLoader: suspend (Playlist, String) -> List<ProviderCategory> = loadCategories ?: { p, k ->
         CategoryDiskCache.categories(context, p, k, refreshToken) { CategoryCatalogue.categories(p, k) }
@@ -138,66 +139,112 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
         }) { Text(tr(R.string.order_save)) } },
         dismissButton = { TextButton(onClick = { reorderBouquets = false }) { Text(tr(R.string.close)) } }
     )
-    Row(modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Keep the category rail visible while only the selected category is fetched.
-        Column(Modifier.fillMaxWidth(.22f).fillMaxHeight().background(v3Panel)) {
-            Text(tr(R.string.categories_back), color = accent, fontSize = 11.sp,
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+    if (singlePane) {
+        Column(modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TvAction("‹ " + tr(R.string.back)) {
+                    if (selectedKey != null) selectedKey = null else onExit()
+                }
+                Text(
+                    selected?.name ?: localName ?: tr(R.string.lite_packages),
+                    Modifier.weight(1f), color = accent, fontSize = 16.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                if (selected != null) TvAction(tr(R.string.retry_catalogue)) { retryEntries++ }
+            }
             if (loadingCategories || localLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
-            if (categories.any { !it.sourceOrderKnown }) {
-                Text(tr(R.string.source_order_unavailable), color = accent, fontSize = 10.sp, modifier = Modifier.padding(6.dp))
-                TvAction(tr(R.string.retry_catalogue), Modifier.fillMaxWidth()) { retryCategories++ }
-            }
             if (categoryError) {
-                Text(tr(R.string.categories_failed), color = accent, fontSize = 10.sp,
-                    modifier = Modifier.padding(6.dp))
+                Text(tr(R.string.categories_failed), color = accent, fontSize = 11.sp)
                 TvAction(tr(R.string.retry_catalogue), Modifier.fillMaxWidth()) { retryCategories++ }
             }
-            if (bouquetKeys.size > 1) TvAction(tr(R.string.bouquet_order), Modifier.fillMaxWidth()) {
-                bouquetDraft.clear()
-                bouquetDraft.addAll(orderedBouquetKeys)
-                reorderBouquets = true
-            }
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(orderedBouquetKeys, key = { it }) { key ->
-                    val category = categories.firstOrNull { it.key == key }
-                    val localNameKey = key.takeIf { it.startsWith("local:") }?.removePrefix("local:")
-                    if (category != null && (selectedKey != null || query.isBlank() || category.name.contains(query, true))) {
-                        TvAction((if (providers.size > 1) "${category.playlist.name} · " else "") + category.name,
-                            Modifier.fillMaxWidth(), selected = selectedKey == category.key) {
-                            selectedKey = category.key; onChoose()
-                        }
-                    } else if (localNameKey != null && (selectedKey != null || query.isBlank() || localNameKey.contains(query, true))) {
-                        TvAction("$localNameKey (${localGroups[localNameKey]?.size ?: 0})", Modifier.fillMaxWidth(), selected = selectedKey == key) {
-                            selectedKey = key; onChoose()
+            if (selectedKey == null) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(orderedBouquetKeys, key = { it }) { key ->
+                        val category = categories.firstOrNull { it.key == key }
+                        val localNameKey = key.takeIf { it.startsWith("local:") }?.removePrefix("local:")
+                        val label = if (category != null) {
+                            (if (providers.size > 1) "${category.playlist.name} · " else "") + category.name
+                        } else localNameKey.orEmpty()
+                        TvAction(label, Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+                            selectedKey = key
+                            onChoose()
                         }
                     }
-                }
-                if (!loadingCategories && !localLoading && categories.isEmpty() && localGroups.isEmpty() && !categoryError)
-                    item { Text(tr(R.string.no_categories), color = Color.LightGray, fontSize = 11.sp, modifier = Modifier.padding(6.dp)) }
-            }
-        }
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            if (selectedKey == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(tr(R.string.choose_category), color = accent, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+                    if (!loadingCategories && !localLoading && categories.isEmpty() && localGroups.isEmpty() && !categoryError)
+                        item { Text(tr(R.string.no_categories), color = Color.LightGray, fontSize = 13.sp, modifier = Modifier.padding(8.dp)) }
                 }
             } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TvAction("‹ " + tr(R.string.categories_back)) { selectedKey = null }
-                    Text(selected?.name ?: localName.orEmpty(), color = accent, fontSize = 12.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(4.dp))
-                    if (selected != null) TvAction(tr(R.string.retry_catalogue)) { retryEntries++ }
-                }
-                if (entriesError) Text(tr(R.string.category_failed), color = accent, fontSize = 11.sp, modifier = Modifier.padding(6.dp))
+                if (entriesError) Text(tr(R.string.category_failed), color = accent, fontSize = 11.sp)
                 val visible = if (localName != null) localGroups[localName].orEmpty() else entries
-                // Child browsers keep their content layout without duplicating the category rail.
                 key(selectedKey) {
-                    if (kind == "live") LiveTvV3(Modifier.weight(1f), visible, entriesLoading, favorites, "", onPlay, onToggleFavorite,
-                        search = query, showCategories = false, orderScope = selectedKey)
-                    else VodBrowser(Modifier.weight(1f), visible, kind == "series", accent, onPlay,
-                        favorites = favorites, onToggleFavorite = onToggleFavorite, loading = entriesLoading, query = query,
-                        showCategories = false)
+                    LiveTvV3(Modifier.weight(1f).fillMaxWidth(), visible, entriesLoading, favorites, "",
+                        onPlay, onToggleFavorite, search = "", showCategories = false, orderScope = selectedKey)
+                }
+            }
+        }
+    } else {
+        Row(modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Keep the category rail visible while only the selected category is fetched.
+            Column(Modifier.fillMaxWidth(.22f).fillMaxHeight().background(v3Panel)) {
+                Text(tr(R.string.categories_back), color = accent, fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                if (loadingCategories || localLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
+                if (categories.any { !it.sourceOrderKnown }) {
+                    Text(tr(R.string.source_order_unavailable), color = accent, fontSize = 10.sp, modifier = Modifier.padding(6.dp))
+                    TvAction(tr(R.string.retry_catalogue), Modifier.fillMaxWidth()) { retryCategories++ }
+                }
+                if (categoryError) {
+                    Text(tr(R.string.categories_failed), color = accent, fontSize = 10.sp,
+                        modifier = Modifier.padding(6.dp))
+                    TvAction(tr(R.string.retry_catalogue), Modifier.fillMaxWidth()) { retryCategories++ }
+                }
+                if (bouquetKeys.size > 1) TvAction(tr(R.string.bouquet_order), Modifier.fillMaxWidth()) {
+                    bouquetDraft.clear()
+                    bouquetDraft.addAll(orderedBouquetKeys)
+                    reorderBouquets = true
+                }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(orderedBouquetKeys, key = { it }) { key ->
+                        val category = categories.firstOrNull { it.key == key }
+                        val localNameKey = key.takeIf { it.startsWith("local:") }?.removePrefix("local:")
+                        if (category != null && (selectedKey != null || query.isBlank() || category.name.contains(query, true))) {
+                            TvAction((if (providers.size > 1) "${category.playlist.name} · " else "") + category.name,
+                                Modifier.fillMaxWidth(), selected = selectedKey == category.key) {
+                                selectedKey = category.key; onChoose()
+                            }
+                        } else if (localNameKey != null && (selectedKey != null || query.isBlank() || localNameKey.contains(query, true))) {
+                            TvAction("$localNameKey (${localGroups[localNameKey]?.size ?: 0})", Modifier.fillMaxWidth(), selected = selectedKey == key) {
+                                selectedKey = key; onChoose()
+                            }
+                        }
+                    }
+                    if (!loadingCategories && !localLoading && categories.isEmpty() && localGroups.isEmpty() && !categoryError)
+                        item { Text(tr(R.string.no_categories), color = Color.LightGray, fontSize = 11.sp, modifier = Modifier.padding(6.dp)) }
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                if (selectedKey == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(tr(R.string.choose_category), color = accent, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TvAction("‹ " + tr(R.string.categories_back)) { selectedKey = null }
+                        Text(selected?.name ?: localName.orEmpty(), color = accent, fontSize = 12.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(4.dp))
+                        if (selected != null) TvAction(tr(R.string.retry_catalogue)) { retryEntries++ }
+                    }
+                    if (entriesError) Text(tr(R.string.category_failed), color = accent, fontSize = 11.sp, modifier = Modifier.padding(6.dp))
+                    val visible = if (localName != null) localGroups[localName].orEmpty() else entries
+                    // Child browsers keep their content layout without duplicating the category rail.
+                    key(selectedKey) {
+                        if (kind == "live") LiveTvV3(Modifier.weight(1f), visible, entriesLoading, favorites, "", onPlay, onToggleFavorite,
+                            search = query, showCategories = false, orderScope = selectedKey)
+                        else VodBrowser(Modifier.weight(1f), visible, kind == "series", accent, onPlay,
+                            favorites = favorites, onToggleFavorite = onToggleFavorite, loading = entriesLoading, query = query,
+                            showCategories = false)
+                    }
                 }
             }
         }

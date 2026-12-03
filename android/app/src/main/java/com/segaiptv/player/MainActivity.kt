@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (BuildConfig.ENFORCE_OWNER_SIGNATURE && !AppAuthenticity.isTrusted(this)) {
             android.app.AlertDialog.Builder(this)
-                .setTitle("Faster8K Player")
+                .setTitle("Faster8K Lite")
                 .setMessage("تعذر التحقق من توقيع التطبيق. ثبّت النسخة الأصلية من المالك.\nApp signature could not be verified. Install the original owner-signed APK.")
                 .setCancelable(false)
                 .setPositiveButton(android.R.string.ok) { _, _ -> finishAndRemoveTask() }
@@ -127,7 +127,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
     var hiddenPlaylistIds by remember { mutableStateOf(identity.hiddenPlaylistIds()) }
     val categoryMemory = remember { CategoryMemory() }
     var favorites by remember { mutableStateOf(identity.readFavorites()) }
-    val color = appTheme.accent
+    val color = Color(0xFFC0783B)
     val allChannels = rememberCatalogueWork<List<Channel>>(emptyList(), remoteChannels, localChannels, selectedChannels) { (remoteChannels + localChannels + selectedChannels).distinctBy { it.url } }
     val availablePlaylists = config.playlists.filterNot { it.id in hiddenPlaylistIds }
     val activePlaylists = availablePlaylists.filter { it.id == activePlaylistId }
@@ -292,7 +292,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, LocalContentColor provides Color.White) {
             Box(Modifier.fillMaxSize().background(pageBackground).safeDrawingPadding()) {
                 if (playing == null) {
-                    AsyncImage(model = appTheme.wallpaper, contentDescription = null,
+                    AsyncImage(model = if (page == "channels") R.drawable.faster8k_lite_live_background else R.drawable.faster8k_lite_home, contentDescription = null,
                         contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .22f)))
                 }
@@ -379,8 +379,8 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
 @Composable
 internal fun AppBrandLogo(modifier: Modifier = Modifier) {
     AsyncImage(
-        model = R.drawable.faster8k_logo,
-        contentDescription = "Faster8K Player V2",
+        model = R.drawable.faster8k_lite_logo,
+        contentDescription = "Faster8K Lite",
         modifier = modifier,
         contentScale = ContentScale.Fit
     )

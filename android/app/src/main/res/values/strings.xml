@@ -4,6 +4,7 @@
     <string name="close">Close</string>
     <string name="home">Home</string>
     <string name="live_tv">Live TV</string>
+    <string name="lite_packages">Live packages</string>
     <string name="movies">Movies</string>
     <string name="series">Series</string>
     <string name="favorites">Favorites</string>
@@ -173,7 +174,7 @@
     <string name="recovery_unreachable">Cannot reach the recovery endpoint. Check the address and try again.</string>
     <string name="recovery_untrusted">This server did not provide a trusted, current configuration.</string>
     <string name="recovery_storage">Could not save the verified configuration.</string>
-    <string name="app_name">Faster8K Player V2</string>
+    <string name="app_name">Faster8K Lite</string>
 </resources>
 
 

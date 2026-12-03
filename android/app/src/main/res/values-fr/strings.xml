@@ -4,6 +4,7 @@
     <string name="close">Fermer</string>
     <string name="home">Accueil</string>
     <string name="live_tv">TV en direct</string>
+    <string name="lite_packages">Bouquets TV</string>
     <string name="movies">Films</string>
     <string name="series">Séries</string>
     <string name="favorites">Favoris</string>
@@ -173,7 +174,7 @@
     <string name="recovery_unreachable">Service de récupération inaccessible. Vérifiez le lien.</string>
     <string name="recovery_untrusted">Ce serveur ne fournit pas de configuration fiable et récente.</string>
     <string name="recovery_storage">Impossible de sauvegarder la configuration vérifiée.</string>
-    <string name="app_name">Faster8K Player V2</string>
+    <string name="app_name">Faster8K Lite</string>
 </resources>
 
 

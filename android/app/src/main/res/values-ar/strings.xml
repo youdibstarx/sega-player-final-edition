@@ -4,6 +4,7 @@
     <string name="close">إغلاق</string>
     <string name="home">الرئيسية</string>
     <string name="live_tv">البث المباشر</string>
+    <string name="lite_packages">باقات البث المباشر</string>
     <string name="movies">الأفلام</string>
     <string name="series">المسلسلات</string>
     <string name="favorites">المفضلة</string>
@@ -173,7 +174,7 @@
     <string name="recovery_unreachable">تعذر الوصول إلى خدمة الاسترجاع. تحقق من الرابط وحاول مجدداً.</string>
     <string name="recovery_untrusted">لم يقدم الخادم إعدادات حديثة وموثوقة.</string>
     <string name="recovery_storage">تعذر حفظ الإعدادات الموثوقة.</string>
-    <string name="app_name">Faster8K Player V2</string>
+    <string name="app_name">Faster8K Lite</string>
 </resources>
 
 

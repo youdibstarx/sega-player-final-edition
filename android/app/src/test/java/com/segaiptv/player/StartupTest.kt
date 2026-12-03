@@ -98,39 +98,41 @@ class StartupTest {
         store.clearLocks()
     }
 
-    @Test fun settingsActionsFitOnLandscapePhoneWithoutScrolling() {
+    @Test fun liteHomeShowsLiveAndDeviceKeysThenOpensPackages() {
         compose.setContent {
             LanguageHost(onExit = {}) {
                 SegaIptvApp(loadConfig = { AppConfig(active = true) })
             }
         }
         compose.waitUntil(10000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Settings"))
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Live TV"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithContentDescription("Settings").performClick()
-        for (label in listOf("Virtual MAC  ⧉", "Device Key  ⧉", "Language: English", "Theme:",
-            "Channel order", "Viewing options", "Check for updates")) {
-            compose.onNodeWithText(label, substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Virtual MAC  ⧉").assertIsDisplayed()
+        compose.onNodeWithText("Device Key  ⧉").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Live TV").performClick()
+        compose.waitUntil(10000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasText("Live packages"))
+                .fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).assertCountEquals(0)
     }
 
-    @Test fun activatedStartupReachesHomeAndExitCallback() {
-        var exited = false
+    @Test fun activatedLiteLiveShowsPackageList() {
         compose.setContent {
-            LanguageHost(onExit = { exited = true }) {
-                assertSame(compose.activity, LocalContext.current)
+            LanguageHost(onExit = {}) {
                 SegaIptvApp(loadConfig = { AppConfig(active = true) })
             }
         }
         compose.waitUntil(10000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasText("⏻ Exit"))
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Live TV"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("↻ Refresh").assertIsDisplayed()
-        compose.onNodeWithText("⏻ Exit").performClick()
-        compose.runOnIdle { org.junit.Assert.assertTrue(exited) }
+        compose.onNodeWithContentDescription("Live TV").performClick()
+        compose.waitUntil(10000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasText("Live packages"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("No categories available").assertIsDisplayed()
     }
 
     @Test fun explicitServerDenialReturnsActivatedAppToActivationScreen() {
