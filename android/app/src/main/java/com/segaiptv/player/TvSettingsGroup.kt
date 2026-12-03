@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Shared container for groups of TV settings controls. */
 @Composable
 internal fun SettingsGroup(title: String, content: @Composable RowScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().background(appTheme.surface, RoundedCornerShape(12.dp))
