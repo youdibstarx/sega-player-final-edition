@@ -129,7 +129,7 @@ fun TvShell(
     }
 }
 
-/** Large SEGA dashboard inspired by the TV tile navigation pattern; independent look and assets. */
+/** Faster8K V2 landing screen with artwork-first navigation for TV and mobile. */
 @Composable
 private fun TvLanding(config: AppConfig, identity: DeviceIdentity, channelCount: Int,
     loading: Boolean, accent: Color, onPageChange: (String) -> Unit, onRefresh: () -> Unit,
@@ -137,101 +137,87 @@ private fun TvLanding(config: AppConfig, identity: DeviceIdentity, channelCount:
     val onExit = LocalExitApp.current
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { firstFocus.requestFocus() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 16.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AppBrandLogo(Modifier.size(52.dp))
+            AppBrandLogo(Modifier.width(185.dp).height(46.dp))
+            Spacer(Modifier.width(10.dp))
+            Surface(color = accent.copy(alpha = .16f), shape = RoundedCornerShape(50)) {
+                Text("V2", Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    color = accent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            }
             Spacer(Modifier.weight(1f))
             HomeClockWeather()
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            // Slightly taller artwork makes the six navigation cards feel balanced on TV screens.
-            val cardHeight = minOf(maxHeight * .90f, ((maxWidth - 50.dp) / 6f) * 1.25f)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                val tiles = listOf(
-                    Triple(R.drawable.tile_live, tr(R.string.live_tv), "channels"),
-                    Triple(R.drawable.tile_movies, tr(R.string.movies), "movies"),
-                    Triple(R.drawable.tile_series, tr(R.string.series), "series"),
-                    Triple(R.drawable.tile_favorites, tr(R.string.favorites), "favorites"),
-                    Triple(R.drawable.tile_playlists, tr(R.string.playlists), "playlists"),
-                    Triple(R.drawable.tile_settings, tr(R.string.settings), "settings")
-                )
-                tiles.forEachIndexed { index, tile ->
-                    ThemeArtworkTile(tile.first, tile.second, accent,
-                        Modifier.weight(1f).height(cardHeight)
+            val tiles = listOf(
+                Triple(R.drawable.faster8k_live, tr(R.string.live_tv), "channels"),
+                Triple(R.drawable.faster8k_movies, tr(R.string.movies), "movies"),
+                Triple(R.drawable.faster8k_series, tr(R.string.series), "series"),
+                Triple(R.drawable.faster8k_favorites, tr(R.string.favorites), "favorites"),
+                Triple(R.drawable.tile_playlists, tr(R.string.playlists), "playlists"),
+                Triple(R.drawable.faster8k_settings, tr(R.string.settings), "settings")
+            )
+            val columns = if (maxWidth < 700.dp) 3 else 6
+            val cardHeight = if (columns == 6)
+                minOf(maxHeight * .90f, ((maxWidth - 50.dp) / 6f) * 1.20f)
+            else minOf(maxHeight * .45f, ((maxWidth - 20.dp) / 3f) * 1.12f)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = false,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                items(tiles.size) { index ->
+                    val tile = tiles[index]
+                    Faster8KDashboardTile(tile.first, tile.second, accent,
+                        Modifier.fillMaxWidth().height(cardHeight)
                             .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)) {
                         onPageChange(tile.third)
                     }
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(tr(R.string.app_activation_expiry), color = Color.LightGray, fontSize = 12.sp)
+        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(tr(R.string.app_activation_expiry), color = Color.LightGray, fontSize = 11.sp)
             Text(config.expires.substringBefore('T').substringBefore(' ').ifBlank { tr(R.string.unspecified) },
-                color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             WatchHistory(onPlay, channels)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvAction("↻ " + tr(R.string.refresh), onClick = onRefresh)
-                TvAction("⏻ " + tr(R.string.exit_app), onClick = onExit)
+                Faster8KDashboardTile(R.drawable.faster8k_exit, tr(R.string.exit_app), accent,
+                    Modifier.width(88.dp).height(68.dp), onExit)
             }
         }
     }
 }
 
 @Composable
-private fun TvUpcomingTile(icon: String, label: String, note: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(19.dp)).background(Color(0xFF29212A))
-        .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(19.dp))
-        .padding(22.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Text(icon, fontSize = 48.sp, color = Color(0xFFD5A7AE))
-        Column {
-            Text(label, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(note, fontSize = 12.sp, color = tvMuted)
-        }
-    }
-}
-
-@Composable
-private fun TvLandingShortcut(icon: String, label: String, accent: Color, modifier: Modifier,
-    onClick: () -> Unit) {
-    TvFocusItem(onClick = onClick, accent = accent, modifier = modifier) {
-        Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(icon, fontSize = 40.sp, color = accent)
-            Text(label, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-/** Render the artwork and the translated title as separate parts of the same button. */
-@Composable
-private fun ThemeArtworkTile(artwork: Int, label: String, accent: Color,
+private fun Faster8KDashboardTile(artwork: Int, label: String, accent: Color,
     modifier: Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    // Reserve vertical room in TvLanding so the taller focused card stays inside the row area.
-    val heightScale by animateFloatAsState(
-        targetValue = if (focused) 1.16f else 1f,
-        animationSpec = tween(durationMillis = 180), label = "artwork-focus-height")
-    Box(modifier.scale(scaleX = 1f, scaleY = heightScale).onFocusChanged { focused = it.isFocused }
-        .border(if (focused) 3.dp else 0.dp, if (focused) accent else Color.Transparent,
-            RoundedCornerShape(16.dp))
-        .clickable(onClick = onClick).padding(4.dp), contentAlignment = Alignment.Center) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                AsyncImage(model = artwork, contentDescription = null, modifier = Modifier.fillMaxWidth()
-                    .aspectRatio(355f / 250f).clip(RoundedCornerShape(10.dp)),
-                    contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter)
-            }
-            Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.Center) {
-                Text(label, modifier = Modifier.clearAndSetSemantics { contentDescription = label },
-                    color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
+    val scale by animateFloatAsState(
+        targetValue = if (focused) 1.045f else 1f,
+        animationSpec = tween(durationMillis = 180), label = "faster8k-v2-focus")
+    Box(
+        modifier.scale(scale)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color.Black.copy(alpha = .12f))
+            .border(if (focused) 3.dp else 1.dp,
+                if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
+            .padding(3.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        AsyncImage(model = artwork, contentDescription = label,
+            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
 }
 

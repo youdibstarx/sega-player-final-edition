@@ -379,8 +379,8 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
 @Composable
 internal fun AppBrandLogo(modifier: Modifier = Modifier) {
     AsyncImage(
-        model = R.drawable.ic_launcher,
-        contentDescription = "Faster8K Player",
+        model = R.drawable.faster8k_logo,
+        contentDescription = "Faster8K Player V2",
         modifier = modifier,
         contentScale = ContentScale.Fit
     )

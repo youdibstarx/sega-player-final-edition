@@ -17,16 +17,16 @@ internal enum class AppTheme(val id: String, val label: Int, val accent: Color,
     val row: Color, val tileTop: Color, val tileBottom: Color, val wallpaper: Int) {
     CLASSIC("classic", R.string.theme_classic, Color(0xFFFF858C),
         Color(0xFF08090B), Color(0xFF191C20), Color(0xFF15181C), Color(0xFF54272D),
-        Color(0xFF202327), Color(0xFF5A252D), Color(0xFF25171B), R.drawable.theme_carbon),
+        Color(0xFF202327), Color(0xFF5A252D), Color(0xFF25171B), R.drawable.faster8k_background),
     OCEAN("ocean", R.string.theme_ocean, Color(0xFF80CEFF),
         Color(0xFF06121E), Color(0xFF142C41), Color(0xFF102438), Color(0xFF204C69),
-        Color(0xFF19364D), Color(0xFF225A7D), Color(0xFF102B45), R.drawable.theme_carbon),
+        Color(0xFF19364D), Color(0xFF225A7D), Color(0xFF102B45), R.drawable.faster8k_background),
     EMERALD("emerald", R.string.theme_emerald, Color(0xFF84E0B8),
         Color(0xFF071610), Color(0xFF17382C), Color(0xFF112B22), Color(0xFF285441),
-        Color(0xFF1B3E30), Color(0xFF28684D), Color(0xFF133526), R.drawable.theme_carbon),
+        Color(0xFF1B3E30), Color(0xFF28684D), Color(0xFF133526), R.drawable.faster8k_background),
     SUNSET("sunset", R.string.theme_sunset, Color(0xFFFFA36C),
         Color(0xFF1B1014), Color(0xFF382027), Color(0xFF2B191F), Color(0xFF683244),
-        Color(0xFF43232D), Color(0xFF9A493E), Color(0xFF44202B), R.drawable.theme_carbon);
+        Color(0xFF43232D), Color(0xFF9A493E), Color(0xFF44202B), R.drawable.faster8k_background);
 
     companion object {
         fun fromId(id: String?): AppTheme = entries.firstOrNull { it.id == id } ?: CLASSIC
