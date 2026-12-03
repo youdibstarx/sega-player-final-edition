@@ -40,8 +40,7 @@ data class AppConfig(
 
 class DeviceIdentity(internal val context: Context) {
     private val prefs = context.getSharedPreferences("segaiptv_identity", Context.MODE_PRIVATE)
-    // Keep existing installations intact. A clean install on the same Android profile
-    // reconstructs the credentials for this package and signing certificate.
+    // Use the original Lite derivation across all four signed apps so an activated Lite device keeps its license.
     private val identitySeed: String by lazy {
         val androidId = android.provider.Settings.Secure.getString(
             context.contentResolver, android.provider.Settings.Secure.ANDROID_ID
@@ -57,16 +56,16 @@ class DeviceIdentity(internal val context: Context) {
 
     private fun identityBytes(label: String): ByteArray =
         MessageDigest.getInstance("SHA-256").digest(
-            "lite-identity-v1:${context.packageName}:$label:$identitySeed".toByteArray(Charsets.UTF_8)
+            "lite-identity-v1:com.segaiptv.player.v3.secure:$label:$identitySeed".toByteArray(Charsets.UTF_8)
         )
 
     val id: String by lazy {
-        prefs.getString("device_id", null) ?: UUID.nameUUIDFromBytes(identityBytes("id")).toString()
+        UUID.nameUUIDFromBytes(identityBytes("id")).toString()
     }
 
     val key: String by lazy {
         val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        prefs.getString("device_key", null) ?: identityBytes("key").take(6).joinToString("") {
+        identityBytes("key").take(6).joinToString("") {
             alphabet[it.toInt() and 31].toString()
         }
     }

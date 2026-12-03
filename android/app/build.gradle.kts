@@ -11,11 +11,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.segaiptv.player"
+        applicationId = "com.faster8k.lite"
         minSdk = 24
         targetSdk = 35
-        versionCode = 49
-        versionName = "0.5.31"
+        versionCode = 50
+        versionName = "0.5.32"
         // Android Emulator: 10.0.2.2; physical device: your PC LAN IP / domain.
         val backendUrl = providers.gradleProperty("SEGA_IPTV_BACKEND_URL")
             .orElse("https://segaplayer.site").get()
