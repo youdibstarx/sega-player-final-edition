@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -404,7 +405,7 @@ private fun TvSettings(config: AppConfig, identity: DeviceIdentity, count: Int,
 
 @Composable
 private fun CompactIdentity(title: String, value: String, modifier: Modifier, onCopy: () -> Unit) {
-    TvFocusItem(onClick = onCopy, accent = Color(0xFFC0783B), modifier = modifier, shape = RoundedCornerShape(8.dp)) {
+    TvFocusItem(onClick = onCopy, accent = Color(0xFFC0783B), modifier = modifier.semantics(mergeDescendants = true) { contentDescription = title }, shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) {
             Text("$title  ⧉", color = tvMuted, fontSize = 11.sp)
             Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
