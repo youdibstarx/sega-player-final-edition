@@ -189,7 +189,9 @@ private fun TvLanding(identity: DeviceIdentity, accent: Color,
 
 @Composable
 private fun LandingIdentity(title: String, value: String, onClick: () -> Unit, accent: Color, modifier: Modifier) {
-    TvFocusItem(onClick = onClick, accent = accent, modifier = modifier.heightIn(min = 48.dp),
+    val accessibilityLabel = if (title == tr(R.string.virtual_mac)) "Virtual MAC" else "Device Key"
+    TvFocusItem(onClick = onClick, accent = accent,
+        modifier = modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = accessibilityLabel },
         shape = RoundedCornerShape(7.dp), transparent = true) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
             Text("$title  ⧉", color = tvMuted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
