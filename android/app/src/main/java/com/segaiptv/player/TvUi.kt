@@ -405,7 +405,7 @@ private fun TvSettings(config: AppConfig, identity: DeviceIdentity, count: Int,
 
 @Composable
 private fun CompactIdentity(title: String, value: String, modifier: Modifier, onCopy: () -> Unit) {
-    TvFocusItem(onClick = onCopy, accent = Color(0xFFC0783B), modifier = modifier.semantics(mergeDescendants = true) { contentDescription = title }, shape = RoundedCornerShape(8.dp)) {
+    TvFocusItem(onClick = onCopy, accent = Color(0xFFC0783B), modifier = modifier.semantics(mergeDescendants = true) { contentDescription = if (title == tr(R.string.virtual_mac)) "Virtual MAC" else "Device Key" }, shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) {
             Text("$title  ⧉", color = tvMuted, fontSize = 11.sp)
             Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
