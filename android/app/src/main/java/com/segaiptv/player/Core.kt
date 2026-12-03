@@ -40,14 +40,34 @@ data class AppConfig(
 
 class DeviceIdentity(internal val context: Context) {
     private val prefs = context.getSharedPreferences("segaiptv_identity", Context.MODE_PRIVATE)
-    val id: String by lazy {
-        prefs.getString("device_id", null) ?: UUID.randomUUID().toString().also {
-            prefs.edit().putString("device_id", it).apply()
+    // Keep existing installations intact. A clean install on the same Android profile
+    // reconstructs the credentials for this package and signing certificate.
+    private val identitySeed: String by lazy {
+        val androidId = android.provider.Settings.Secure.getString(
+            context.contentResolver, android.provider.Settings.Secure.ANDROID_ID
+        )?.lowercase(java.util.Locale.ROOT)
+        val usableId = androidId?.takeIf {
+            it.matches(Regex("[0-9a-f]{1,16}")) && it.any { digit -> digit != '0' } &&
+                it != "9774d56d682e549c"
+        }
+        usableId ?: prefs.getString("fallback_seed", null) ?: UUID.randomUUID().toString().also {
+            prefs.edit().putString("fallback_seed", it).apply()
         }
     }
+
+    private fun identityBytes(label: String): ByteArray =
+        MessageDigest.getInstance("SHA-256").digest(
+            "lite-identity-v1:${context.packageName}:$label:$identitySeed".toByteArray(Charsets.UTF_8)
+        )
+
+    val id: String by lazy {
+        prefs.getString("device_id", null) ?: UUID.nameUUIDFromBytes(identityBytes("id")).toString()
+    }
+
     val key: String by lazy {
-        prefs.getString("device_key", null) ?: ((1..6).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[java.security.SecureRandom().nextInt(32)] }.joinToString("")).also {
-            prefs.edit().putString("device_key", it).apply()
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        prefs.getString("device_key", null) ?: identityBytes("key").take(6).joinToString("") {
+            alphabet[it.toInt() and 31].toString()
         }
     }
     // This is a synthetic MAC-shaped *app identifier*; Android blocks normal apps from
