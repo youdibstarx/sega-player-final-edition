@@ -108,11 +108,11 @@ class StartupTest {
             compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Live TV"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNode(androidx.compose.ui.test.hasText("Virtual MAC", substring = true)).assertIsDisplayed()
-        compose.onNode(androidx.compose.ui.test.hasText("Device Key", substring = true)).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Virtual MAC").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Device Key").assertIsDisplayed()
         compose.onNodeWithContentDescription("Live TV").performClick()
         compose.waitUntil(10000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasText("Live packages"))
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Lite packages"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
     }
