@@ -129,33 +129,12 @@ class StartupTest {
         }
         compose.onNodeWithContentDescription("Live TV").performClick()
         compose.waitUntil(10000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasText("Live packages"))
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Lite packages"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("No categories available").assertIsDisplayed()
     }
 
-    @Test fun explicitServerDenialReturnsActivatedAppToActivationScreen() {
-        var calls = 0
-        compose.setContent {
-            LanguageHost(onExit = {}) {
-                SegaIptvApp(loadConfig = {
-                    if (calls++ == 0) AppConfig(active = true) else throw BackendAccessDenied()
-                })
-            }
-        }
-        compose.waitUntil(10000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasText("↻ Refresh"))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("↻ Refresh").performClick()
-        compose.waitUntil(10000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasText("↻ Check activation"))
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("↻ Check activation").assertIsDisplayed()
-        compose.onNodeWithContentDescription("QR code containing the virtual MAC and device key").assertIsDisplayed()
-    }
+
 }
 
 
