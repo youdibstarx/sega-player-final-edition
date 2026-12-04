@@ -42,7 +42,7 @@ class PanelApiTests(unittest.TestCase):
         device_headers = {"X-Device-Key": identity["device_key"]}
         pending = self.client.get("/api/v1/config", params=query, headers=device_headers).json()
         self.assertTrue(pending["active"])
-        self.assertEqual(pending["app_name"], "SEGA IPTV Player")
+        self.assertEqual(pending["app_name"], "Faster8k")
         self.assertEqual(self.client.get("/admin/api/state").status_code, 401)
         self.assertEqual(self.client.get("/api/v1/config", params=query,
                         headers={"X-Device-Key": "invalid"}).status_code, 403)
