@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
-DEFAULT_PRIMARY = "https://segaplayer.site"
+DEFAULT_PRIMARY = "https://faster8k.online"
 DEFAULT_BACKUP = "https://tchach.online"
 HOST = re.compile(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
@@ -60,6 +60,8 @@ def install(app, database, admin_only):
             primary_url TEXT NOT NULL, backup_url TEXT NOT NULL)""")
         db.execute("INSERT OR IGNORE INTO endpoint_settings VALUES(1,1,?,?)",
                    (DEFAULT_PRIMARY, DEFAULT_BACKUP))
+        db.execute("UPDATE endpoint_settings SET revision=revision+1, primary_url=? WHERE id=1 AND primary_url=?",
+                   ("https://faster8k.online", "https://segaplayer.site"))
 
     def read():
         with database() as db:
