@@ -16,7 +16,7 @@ async function api(path, method='GET', body) {
     let detail = '';
     try { detail = (await response.json()).detail || ''; } catch (error) {}
     const messages = {
-      'MAC not registered. Open SEGA PLAYER on this device first.': 'هاد MAC باقي ما تسجّلش فالنظام. فتح تطبيق SEGA PLAYER فالجهاز أولاً.',
+      'MAC not registered. Open Faster8k on this device first.': 'هاد MAC باقي ما تسجّلش فالنظام. فتح تطبيق Faster8k فالجهاز أولاً.',
       'Multiple devices registered with this MAC; contact admin.': 'كاين أكثر من جهاز بنفس MAC. تاصل بالمدير باش يصحح التسجيل.',
       'This MAC already has an active license.': 'هاد MAC عندو رخصة مفعّلة وسارية، ما غاديش يتخصم ليك الرصيد.',
       'Insufficient reseller credits or disabled account.': 'الرصيد ما كافيش أو حساب الموزع موقوف.',
