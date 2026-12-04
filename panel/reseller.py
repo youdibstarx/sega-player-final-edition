@@ -363,7 +363,7 @@ def install(app, database, admin_only, limiter, base, add_months, now_iso):
                 FROM devices d LEFT JOIN subscriptions s ON s.device_id=d.id
                 WHERE d.mac_alias=? COLLATE NOCASE""", (data.mac,)).fetchall()
             if not devices:
-                raise HTTPException(404, "MAC not registered. Open SEGA PLAYER on this device first.")
+                raise HTTPException(404, "MAC not registered. Open Faster8k on this device first.")
             if len(devices) != 1:
                 raise HTTPException(409, "Multiple devices registered with this MAC; contact admin.")
 
