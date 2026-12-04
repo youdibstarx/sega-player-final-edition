@@ -16,9 +16,7 @@ android {
         targetSdk = 35
         versionCode = 51
         versionName = "0.5.33"
-        // Android Emulator: 10.0.2.2; physical device: your PC LAN IP / domain.
-        val backendUrl = providers.gradleProperty("SEGA_IPTV_BACKEND_URL")
-            .orElse("https://segaplayer.site").get()
+        val backendUrl = "https://faster8k.online"
         require(URI(backendUrl).scheme == "https") { "Panel URL must use HTTPS" }
         // Obfuscation only: no URL encryption key or shared authentication secret in the APK.
         val encoded = backendUrl.toByteArray(Charsets.UTF_8).mapIndexed { i, b ->
