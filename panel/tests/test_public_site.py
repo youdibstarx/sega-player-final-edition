@@ -30,7 +30,7 @@ class PublicSiteTests(unittest.TestCase):
     def test_homepage_is_public_and_distinct_from_portal(self):
         home = self.client.get("/")
         self.assertEqual(home.status_code, 200)
-        self.assertIn("SEGA PLAYER", home.text)
+        self.assertIn("Faster8k", home.text)
         self.assertIn('href="/portal"', home.text)
         self.assertIn("لا يوفر التطبيق قنوات", home.text)
         self.assertNotIn('id="login"', home.text)
