@@ -1,4 +1,4 @@
-"""SEGA IPTV Player control panel + device API. Uses only authorized M3U media sources."""
+"""Faster8k control panel + device API. Uses only authorized M3U media sources."""
 import calendar
 import hashlib
 import hmac
@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 BASE = Path(__file__).resolve().parent
 DB_FILE = Path(os.getenv("DATABASE_PATH", str(BASE / "data" / "segaiptv.db")))
 DB_FILE.parent.mkdir(parents=True, exist_ok=True)
-APP = FastAPI(title="SEGA IPTV Player Control Panel", docs_url=None, redoc_url=None, openapi_url=None)
+APP = FastAPI(title="Faster8k Control Panel", docs_url=None, redoc_url=None, openapi_url=None)
 security = HTTPBasic(auto_error=False)
 
 limiter = RateLimiter(os.getenv("SECURITY_DATABASE_PATH", str(DB_FILE.with_name("security-limits.db"))))
@@ -178,7 +178,9 @@ def initialize():
         if "theme_id" not in settings_columns:
             db.execute("ALTER TABLE settings ADD COLUMN theme_id TEXT NOT NULL DEFAULT 'device'")
         db.execute("""INSERT OR IGNORE INTO settings(id,app_name,accent_color,background_url,logo_url,theme_id)
-                      VALUES (1, 'SEGA IPTV Player', '#E5474C', '', '', 'device')""")
+                      VALUES (1, 'Faster8k', '#E5474C', '', '', 'device')""")
+        db.execute("UPDATE settings SET app_name=? WHERE id=1 AND lower(trim(app_name)) IN (?, ?)",
+                   ("Faster8k", "sega iptv player", "sega player"))
 
         # Upgrade legacy single-playlist storage in place without losing entries.
         columns = {r["name"] for r in db.execute("PRAGMA table_info(personal_playlists)")}
