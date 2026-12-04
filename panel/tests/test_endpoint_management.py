@@ -60,7 +60,7 @@ class EndpointManagementTest(unittest.TestCase):
                 return json.loads(payload)
 
             assert verify() == {"schema": "sega-endpoints-v1", "revision": 1,
-                                "primary": "https://segaplayer.site", "backup": "https://tchach.online"}
+                                "primary": "https://faster8k.online", "backup": "https://tchach.online"}
             assert client.put(path, json=update).status_code == 403
             assert client.put(path, json={"primary": "http://example.com", "backup": update["backup"]}, headers=admin).status_code == 422
             assert client.put(path, json={"primary": update["backup"], "backup": update["backup"]}, headers=admin).status_code == 422
