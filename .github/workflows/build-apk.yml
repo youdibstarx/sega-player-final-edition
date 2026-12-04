@@ -1,8 +1,8 @@
-name: Build SEGA PLAYER V3 Secure APK
+name: Build Speed 8K Secure APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, fix/commercial-batch-one, fix/commercial-batch-two, fix/0.5.16-full-stack-compatible, feature/0.5.17-dashboard-network-m3u, fix/android7-network-compat, fix/0.5.25-tv-remote-focus-layout, fix/0.5.26-ffmpeg-4k-audio, fix/0.5.26-tv-poster-retry-cache, fix/0.5.28-audit-poster-stability, fix/0.5.29-android7-update-file, fix/full-stack-audit-0.5.29, fix/panel-segaplayer-site, fix/panel-failover-0.5.30]
+    branches: [speed8k, main, fix/commercial-batch-one, fix/commercial-batch-two, fix/0.5.16-full-stack-compatible, feature/0.5.17-dashboard-network-m3u, fix/android7-network-compat, fix/0.5.25-tv-remote-focus-layout, fix/0.5.26-ffmpeg-4k-audio, fix/0.5.26-tv-poster-retry-cache, fix/0.5.28-audit-poster-stability, fix/0.5.29-android7-update-file, fix/full-stack-audit-0.5.29, fix/panel-segaplayer-site, fix/panel-failover-0.5.30]
     paths:
       - 'android/**'
       - '.github/workflows/build-apk.yml'
@@ -57,8 +57,8 @@ jobs:
         run: |
           APK=android/app/build/outputs/apk/hardened/app-hardened-unsigned.apk
           test "$(apkanalyzer manifest debuggable "$APK")" = "false"
-          test "$(apkanalyzer manifest application-id "$APK")" = "com.segaiptv.player.v3.secure"
-          test "$(apkanalyzer manifest version-code "$APK")" = "50"
+          test "$(apkanalyzer manifest application-id "$APK")" = "com.speed8k.player.v3.secure"
+          test "$(apkanalyzer manifest version-code "$APK")" = "51"
           unzip -Z1 "$APK" | grep -Fq 'lib/arm64-v8a/libffmpegJNI.so'
           unzip -Z1 "$APK" | grep -Fq 'lib/armeabi-v7a/libffmpegJNI.so'
       - name: Sign only with the persistent owner certificate
@@ -71,8 +71,8 @@ jobs:
           mkdir -p dist
           APK=android/app/build/outputs/apk/hardened/app-hardened-unsigned.apk
           if [ -z "$KEYSTORE_BASE64" ] && [ -z "$KEYSTORE_PASSWORD" ]; then
-            cp "$APK" dist/SEGA_Player_0.5.32_UNSIGNED.apk
-            echo "artifact=SEGA-PLAYER-V3-secure-UNSIGNED" >> "$GITHUB_OUTPUT"
+            cp "$APK" dist/Speed8K_0.5.33_UNSIGNED.apk
+            echo "artifact=Speed8K-secure-UNSIGNED" >> "$GITHUB_OUTPUT"
             echo "Signing secrets are absent. Artifact is unsigned and cannot be installed." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -82,31 +82,31 @@ jobs:
           KEYSTORE="$RUNNER_TEMP/sega-v3-secure.p12"
           trap 'rm -f "$KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$KEYSTORE" --ks-key-alias sega-v3-secure --ks-pass env:KEYSTORE_PASSWORD --out dist/SEGA_Player_0.5.32.apk "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dist/SEGA_Player_0.5.32.apk > dist/signing-certificate.txt
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$KEYSTORE" --ks-key-alias sega-v3-secure --ks-pass env:KEYSTORE_PASSWORD --out dist/Speed8K_0.5.33.apk "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dist/Speed8K_0.5.33.apk > dist/signing-certificate.txt
           grep -Fq 'Signer #1 certificate SHA-256 digest: d25ec500c54c69192ed12bd160ea87ecfbed146fb8ba728cac2b9a95397263b4' dist/signing-certificate.txt
-          echo "artifact=SEGA-PLAYER-V3-secure-APK" >> "$GITHUB_OUTPUT"
+          echo "artifact=Speed8K-secure-APK" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.signing.outputs.artifact }}
           path: dist/
           if-no-files-found: error
       - name: Prepare files for the public update directory
-        if: steps.signing.outputs.artifact == 'SEGA-PLAYER-V3-secure-APK'
+        if: steps.signing.outputs.artifact == 'Speed8K-secure-APK'
         run: |
           set -eu
           apk=$(find dist -name '*.apk' -print -quit)
           code=$(apkanalyzer manifest version-code "$apk")
           version=$(apkanalyzer manifest version-name "$apk")
-          mkdir -p sega-updates
-          cp "$apk" "sega-updates/sega-$code.apk"
+          mkdir -p speed8k-updates
+          cp "$apk" "speed8k-updates/speed8k-$code.apk"
           digest=$(sha256sum "$apk" | cut -d' ' -f1)
-          jq -n --argjson versionCode "$code" --arg versionName "${version%-secure}" --arg sha256 "$digest" '{versionCode:$versionCode,versionName:$versionName,sha256:$sha256}' > sega-updates/latest.json
+          jq -n --argjson versionCode "$code" --arg versionName "${version%-secure}" --arg sha256 "$digest" '{versionCode:$versionCode,versionName:$versionName,sha256:$sha256}' > speed8k-updates/latest.json
       - uses: actions/upload-artifact@v4
-        if: steps.signing.outputs.artifact == 'SEGA-PLAYER-V3-secure-APK'
+        if: steps.signing.outputs.artifact == 'Speed8K-secure-APK'
         with:
-          name: SEGA-hosted-update
-          path: sega-updates/
+          name: Speed8K-hosted-update
+          path: speed8k-updates/
       - name: Preserve private R8 mappings
         uses: actions/upload-artifact@v4
         with:

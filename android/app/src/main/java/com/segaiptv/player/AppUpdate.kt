@@ -39,7 +39,7 @@ internal fun commitVerifiedUpdate(source: File, destination: File) {
 }
 
 private fun <T> fetchReleaseFile(name: String, read: (InputStream) -> T): T {
-    val url = URL(BackendAddress.value().trimEnd('/') + "/sega-updates/" + name)
+    val url = URL(BackendAddress.value().trimEnd('/') + "/speed8k-updates/" + name)
     val connection = NetworkClient.open(url) as HttpsURLConnection
     try {
         connection.instanceFollowRedirects = false
@@ -66,7 +66,7 @@ private suspend fun downloadVerified(context: Context, release: Release): File =
     val job = currentCoroutineContext()
     try {
         val digest = MessageDigest.getInstance("SHA-256")
-        fetchReleaseFile("sega-${release.code}.apk") { input ->
+        fetchReleaseFile("speed8k-${release.code}.apk") { input ->
             temp.outputStream().use { output ->
                 val buffer = ByteArray(32768)
                 var total = 0L
