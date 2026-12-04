@@ -41,7 +41,7 @@ function renderThemeForm(){
 function deviceThemeURL(){
   return '/admin/api/devices/' + encodeURIComponent($('#theme-target').value) + '/theme';
 }
-function updatePreview(){const form=$('#theme-form').elements;const name=form.app_name.value||'SEGA IPTV Player';document.documentElement.style.setProperty('--accent',form.accent_color.value);$('#preview-brand').textContent=name.toUpperCase();$('#theme-brand').textContent=name.toUpperCase();for(const preview of [$('#theme-preview'),$('#overview-preview')]){preview.style.backgroundImage=form.background_url.value.trim()?`linear-gradient(0deg,#07091866,#07091820),url("${form.background_url.value.replaceAll('"','%22')}")`:''}}
+function updatePreview(){const form=$('#theme-form').elements;const name=form.app_name.value||'Faster8k';document.documentElement.style.setProperty('--accent',form.accent_color.value);$('#preview-brand').textContent=name.toUpperCase();$('#theme-brand').textContent=name.toUpperCase();for(const preview of [$('#theme-preview'),$('#overview-preview')]){preview.style.backgroundImage=form.background_url.value.trim()?`linear-gradient(0deg,#07091866,#07091820),url("${form.background_url.value.replaceAll('"','%22')}")`:''}}
 let onSave=()=>Promise.resolve();
 function modal(title,body,save){$('#modal-title').textContent=title;$('#modal-body').innerHTML=body;onSave=save;$('#modal').showModal()}
 function editDevice(id){const d=state.devices.find(x=>x.id===id);if(!d)return;const selected=new Set(state.assignments.filter(x=>x.device_id===id).map(x=>x.playlist_id));const personal=state.playlists.filter(p=>!p.is_global);
