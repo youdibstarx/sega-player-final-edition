@@ -98,36 +98,36 @@ class StartupTest {
         store.clearLocks()
     }
 
-    @Test fun liteHomeShowsLiveAndDeviceKeysThenOpensPackages() {
+    @Test fun cinemaHomeShowsDeviceKeysAndOpensMoviePackages() {
         compose.setContent {
             LanguageHost(onExit = {}) {
                 SegaIptvApp(loadConfig = { AppConfig(active = true) })
             }
         }
         compose.waitUntil(10000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Live TV"))
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Movies"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription("Virtual MAC").assertIsDisplayed()
         compose.onNodeWithContentDescription("Device Key").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Live TV").performClick()
+        compose.onNodeWithContentDescription("Movies").performClick()
         compose.waitUntil(10000) {
             compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Lite packages"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
     }
 
-    @Test fun activatedLiteLiveShowsPackageList() {
+    @Test fun cinemaHomeOpensSeriesPackages() {
         compose.setContent {
             LanguageHost(onExit = {}) {
                 SegaIptvApp(loadConfig = { AppConfig(active = true) })
             }
         }
         compose.waitUntil(10000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Live TV"))
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Series"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithContentDescription("Live TV").performClick()
+        compose.onNodeWithContentDescription("Series").performClick()
         compose.waitUntil(10000) {
             compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Lite packages"))
                 .fetchSemanticsNodes().isNotEmpty()
