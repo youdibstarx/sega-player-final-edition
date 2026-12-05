@@ -55,7 +55,13 @@ internal fun CinemaShelf(modifier: Modifier, entries: List<Channel>, series: Boo
                     item { Text(info?.synopsis.orEmpty().ifBlank { cleanSynopsis(first.description) }
                         .ifBlank { tr(R.string.no_synopsis) }, color = Color.White, fontSize = 13.sp) }
                 }
-                TvAction(if (series) "▶ " + tr(R.string.episodes) else tr(R.string.play_movie)) {
+                val playableEpisodes = if (first.seriesId.isNotBlank() && first.mediaType == "series")
+                    info?.episodes.orEmpty() else title.entries
+                if (series && playableEpisodes.isNotEmpty()) {
+                    val episode = playableEpisodes.first()
+                    TvAction("▶ " + episode.name) { onPlay(episode) }
+                }
+                TvAction(if (series) tr(R.string.episodes) else tr(R.string.play_movie)) {
                     if (series) episodesOpen = true else onPlay(first)
                 }
             }
