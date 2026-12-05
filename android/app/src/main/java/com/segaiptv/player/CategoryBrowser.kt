@@ -180,8 +180,7 @@ internal fun CategoryBrowser(modifier: Modifier, playlists: List<Playlist>, page
                 if (entriesError) Text(tr(R.string.category_failed), color = accent, fontSize = 11.sp)
                 val visible = if (localName != null) localGroups[localName].orEmpty() else entries
                 key(selectedKey) {
-                    LiveTvV3(Modifier.weight(1f).fillMaxWidth(), visible, entriesLoading, favorites, "",
-                        onPlay, onToggleFavorite, search = "", showCategories = false)
+                    CinemaShelf(Modifier.weight(1f), visible, kind == "series", entriesLoading, accent, onPlay)
                 }
             }
         }

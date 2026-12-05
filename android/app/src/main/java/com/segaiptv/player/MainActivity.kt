@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (BuildConfig.ENFORCE_OWNER_SIGNATURE && !AppAuthenticity.isTrusted(this)) {
             android.app.AlertDialog.Builder(this)
-                .setTitle("Faster8K Lite")
+                .setTitle("Faster8k cinéma")
                 .setMessage("تعذر التحقق من توقيع التطبيق. ثبّت النسخة الأصلية من المالك.\nApp signature could not be verified. Install the original owner-signed APK.")
                 .setCancelable(false)
                 .setPositiveButton(android.R.string.ok) { _, _ -> finishAndRemoveTask() }
@@ -381,7 +381,7 @@ internal fun SegaIptvApp(loadConfig: suspend (DeviceIdentity) -> AppConfig = { A
 internal fun AppBrandLogo(modifier: Modifier = Modifier) {
     AsyncImage(
         model = R.drawable.faster8k_lite_logo,
-        contentDescription = "Faster8K Lite",
+        contentDescription = "Faster8k cinéma",
         modifier = modifier,
         contentScale = ContentScale.Fit
     )

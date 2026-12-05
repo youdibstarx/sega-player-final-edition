@@ -174,7 +174,7 @@
     <string name="recovery_unreachable">Service de récupération inaccessible. Vérifiez le lien.</string>
     <string name="recovery_untrusted">Ce serveur ne fournit pas de configuration fiable et récente.</string>
     <string name="recovery_storage">Impossible de sauvegarder la configuration vérifiée.</string>
-    <string name="app_name">Faster8K Lite</string>
+    <string name="app_name">Faster8k cinéma</string>
 </resources>
 
 

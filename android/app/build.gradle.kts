@@ -11,7 +11,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.faster8k.lite"
+        applicationId = "com.faster8k.cinema"
         minSdk = 24
         targetSdk = 35
         versionCode = 50

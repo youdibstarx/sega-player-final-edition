@@ -80,11 +80,11 @@ fun TvShell(
         TvLanding(identity, accent, onPageChange, onCopyMac, onCopyKey, onExit)
         return
     }
-    if (page == "channels") {
+    if (page == "movies" || page == "series") {
         CategoryBrowser(
             modifier = Modifier.fillMaxSize().padding(8.dp),
             playlists = config.playlists,
-            page = "channels",
+            page = page,
             channels = channels,
             localLoading = loading,
             favorites = favorites,
@@ -110,7 +110,7 @@ fun TvShell(
     Column(Modifier.fillMaxSize().background(appTheme.background.copy(alpha = .60f)).padding(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf("home" to tr(R.string.home), "channels" to tr(R.string.live_tv), "movies" to tr(R.string.movies), "series" to tr(R.string.series)).forEachIndexed { index, (id, label) ->
+            listOf("home" to tr(R.string.home), "movies" to tr(R.string.movies), "series" to tr(R.string.series)).forEachIndexed { index, (id, label) ->
                 TvFocusItem(onClick = { onPageChange(id) }, accent = accent, selected = page == id,
                     modifier = if (index == 0) Modifier.focusRequester(initialFocus) else Modifier) {
                     Text(label, color = if (page == id) accent else Color.White,
@@ -158,14 +158,15 @@ private fun TvLanding(identity: DeviceIdentity, accent: Color,
     Box(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(top = 54.dp, bottom = 62.dp),
             contentAlignment = Alignment.Center) {
-            val tileSize = minOf(maxWidth * .72f, maxHeight * .90f, 380.dp)
-            Faster8KDashboardTile(
-                R.drawable.faster8k_lite_live_icon,
-                tr(R.string.live_tv),
-                accent,
-                Modifier.size(tileSize),
-                showCaption = false
-            ) { onPageChange("channels") }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Faster8k cinéma", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+                Row(Modifier.fillMaxWidth(.84f).weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Faster8KDashboardTile(R.drawable.faster8k_movies, tr(R.string.movies), accent,
+                        Modifier.weight(1f).fillMaxHeight(), true) { onPageChange("movies") }
+                    Faster8KDashboardTile(R.drawable.faster8k_series, tr(R.string.series), accent,
+                        Modifier.weight(1f).fillMaxHeight(), true) { onPageChange("series") }
+                }
+            }
         }
         TvFocusItem(onClick = onExit, accent = accent,
             modifier = Modifier.align(Alignment.TopEnd).height(42.dp), shape = RoundedCornerShape(10.dp)) {
@@ -223,7 +224,7 @@ private fun Faster8KDashboardTile(artwork: Int, label: String, accent: Color,
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 AsyncImage(model = artwork, contentDescription = label,
                     modifier = Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit)
-                Text("⏻ $label", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {

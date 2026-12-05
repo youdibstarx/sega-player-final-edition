@@ -9,7 +9,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.Base64
 
-internal data class TitleDetails(val synopsis: String, val episodes: List<Channel> = emptyList())
+internal data class TitleDetails(val synopsis: String, val episodes: List<Channel> = emptyList(), val backdrop: String = "")
 internal data class EpgProgramme(val title: String, val description: String, val start: Long, val end: Long)
 internal fun streamId(item: Channel): String = item.streamId.ifBlank {
     runCatching { URI(item.url).path.substringAfterLast('/').substringBefore('.') }.getOrDefault("")
@@ -59,8 +59,12 @@ internal object ProgrammeData {
         // Episode stream IDs are not series IDs. Never send one as series_id.
         val raw = fetch(source.api(if (isSeries) "get_series_info" else "get_vod_info",
             id, if (isSeries) "series_id" else "vod_id"))
+        val info = JSONObject(raw).optJSONObject("info")
+        val backdrop = info?.optJSONArray("backdrop_path")?.optString(0).orEmpty()
+            .ifBlank { info?.text("backdrop_path").orEmpty() }
+            .takeIf { it.startsWith("https://") || it.startsWith("http://") }.orEmpty()
         val details = TitleDetails(parseSynopsis(raw).ifBlank { cleanSynopsis(item.description) },
-            if (isSeries) XtreamCatalogue.parseEpisodes(source, item, raw) else emptyList())
+            if (isSeries) XtreamCatalogue.parseEpisodes(source, item, raw) else emptyList(), backdrop)
         save(key, details)
         details
     }
